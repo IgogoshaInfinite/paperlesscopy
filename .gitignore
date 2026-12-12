@@ -1,0 +1,54 @@
+# Byte-compiled / optimized / DLL files
+# кэш байткода Python (в контейнере отключен PYTHONDONTWRITEBYTECODE, docker/Dockerfile.dev)
+__pycache__/
+*.py[cod]
+
+# Unit test / coverage reports
+# отчеты pytest и coverage
+htmlcov/
+.coverage
+.coverage.*
+.cache
+.uv-cache
+coverage.xml
+.pytest_cache
+junit.xml
+
+# Django stuff:
+*.log
+
+# PyCharm
+.idea
+
+# VS Code
+.vscode
+
+# Other stuff that doesn't belong
+# виртуальные окружения при установке через uv без Docker
+.virtualenv
+virtualenv
+/venv
+.venv/
+# Отличие от оригинала: строки /docker-compose.yml нет - в корне наш compose для разработки
+# (в оригинале туда копируют один из docker/compose/*.yml)
+# секреты для docker-compose.yml (PAPERLESS_SECRET_KEY)
+/docker-compose.env
+.ruff_cache/
+.mypy_cache/
+
+# Static files collected by the collectstatic command
+/static/
+
+# Stored PDFs
+# рабочие папки и конфиг; пути по умолчанию - src/paperless/settings/__init__.py
+/media/
+/data/
+/paperless.conf
+/consume/
+/export/
+
+# mac os
+.DS_Store
+
+# celery schedule file
+celerybeat-schedule*

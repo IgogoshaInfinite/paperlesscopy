@@ -1,0 +1,47 @@
+# Сервисы для разработки; команды docker compose запускать из корня проекта
+# Отличие от оригинала: свой файл; сервисы, образы и тома из docker/compose/docker-compose.postgres.yml
+# оригинала, плюс healthcheck и сборка webserver из docker/Dockerfile.dev
+services:
+  # Брокер Celery (шаг 4): Valkey - совместимый с Redis форк
+  broker:
+    image: docker.io/valkey/valkey:9-alpine
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  # Основная база; пользователь, пароль и имя совпадают с умолчаниями parse_db_settings
+  db:
+    image: docker.io/library/postgres:18
+    restart: unless-stopped
+    volumes:
+      # Postgres 18 хранит данные в подпапке по версии, поэтому монтируется родительская папка
+      - pgdata:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD: paperless
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  # Django; код с Windows монтируется в контейнер, стартует после healthy db и broker
+  webserver:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    volumes:
+      - .:/usr/src/paperless
+    depends_on:
+      db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+# Тома живут между down и up; удаляются только через docker compose down -v
+volumes:
+  pgdata:
+  redisdata:

@@ -1,0 +1,52 @@
+# syntax=docker/dockerfile:1
+
+# Образ для разработки; по нему docker compose собирает сервис webserver (docker-compose.yml)
+# Отличие от оригинала: своего файла для разработки в оригинале нет; основа - production Dockerfile
+# оригинала без s6-overlay, фронтенда и OCR-пакетов (добавятся на своих этапах)
+
+# База как в production-образе: Debian trixie + Python 3.14 + uv; sha256 закрепляет точный образ
+FROM ghcr.io/astral-sh/uv:0.13.5-python3.14-trixie-slim@sha256:d8e732839dfc4225a1ff698803b478b2223c05636c055d3add41ab9dbec0f315
+
+# apt не задает вопросов при сборке
+ARG DEBIAN_FRONTEND=noninteractive
+
+# Set Python environment variables
+# без .pyc в примонтированной папке проекта; вывод сразу в docker compose logs
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    # https://docs.astral.sh/uv/reference/settings/#link-mode
+    UV_LINK_MODE=copy
+
+# Packages need for running
+# tzdata - часовые пояса для TIME_ZONE; postgresql-client - psql и libpq, без libpq psycopg не работает
+ARG RUNTIME_PACKAGES="\
+  # General utils
+  curl \
+  # Timezones support
+  tzdata \
+  # PostgreSQL
+  postgresql-client"
+
+# Install basic runtime packages.
+# These change very infrequently
+# Исправление: в оригинале нет && перед echo - получается set -eux echo "...", сообщение не печатается
+RUN set -eux \
+  && echo "Installing system packages" \
+    && apt-get update \
+    && apt-get install --yes --quiet --no-install-recommends ${RUNTIME_PACKAGES} \
+    && rm --recursive --force --verbose /var/lib/apt/lists/*
+
+# Корень проекта монтируется в /usr/src/paperless (docker-compose.yml), здесь будет папка src
+WORKDIR /usr/src/paperless/src/
+
+# Python dependencies
+# Change pretty frequently
+# слой с пакетами пересобирается только при изменении этих двух файлов
+COPY ["pyproject.toml", "uv.lock", "/usr/src/paperless/src/"]
+
+# Пакеты из uv.lock без группы dev, со всеми extras (postgres), прямо в Python образа без venv
+RUN set -eux \
+  && echo "Installing Python requirements" \
+    && uv export --quiet --no-dev --all-extras --format requirements-txt --output-file requirements.txt \
+    && uv pip install --no-cache --system --no-python-downloads --python-preference system \
+      --requirements requirements.txt

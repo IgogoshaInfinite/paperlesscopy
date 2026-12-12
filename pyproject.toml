@@ -1,0 +1,54 @@
+# Описание проекта и зависимостей для uv: uv lock строит uv.lock,
+# uv export в docker/Dockerfile.dev делает из него список пакетов для установки
+[project]
+name = "paperless-ngx"
+version = "3.4.1"
+description = """\
+  A community-supported supercharged document management system: scan, index and archive all your physical documents\
+  """
+readme = "README.md"
+requires-python = ">=3.11"
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+]
+# Основные зависимости; дописываются в шагах, где пакет начинает использоваться
+dependencies = [
+  # WARNING: django does not use semver.
+  #          Only patch versions are guaranteed to not introduce breaking changes.
+  "django~=5.2.13",
+]
+# Необязательные группы; docker/Dockerfile.dev ставит все (uv export --all-extras)
+[project.optional-dependencies]
+# драйвер PostgreSQL: c - реализация на C, pool - пул соединений (PAPERLESS_DB_POOLSIZE)
+postgres = [
+  "psycopg[c,pool]==3.3.4",
+  # Direct dependency for proper resolution of the pre-built wheels
+  "psycopg-c==3.3.4",
+  "psycopg-pool==3.3.3",
+]
+
+# Настройки uv: без пре-релизов, lock только для macOS и Linux (на Windows - через Docker),
+# package = false - ставятся только зависимости, сам проект не собирается
+[tool.uv]
+required-version = ">=0.9.0"
+prerelease = "disallow"
+environments = [
+  "sys_platform == 'darwin'",
+  "sys_platform == 'linux'",
+]
+package = false
+# Готовые колеса psycopg-c от команды paperless под Debian trixie (база docker/Dockerfile.dev);
+# без них psycopg-c собирается из исходников (нужны gcc и libpq-dev)
+[tool.uv.sources]
+# Markers are chosen to select these almost exclusively when building the Docker image
+psycopg-c = [
+  { url = "https://github.com/paperless-ngx/builder/releases/download/psycopg-trixie-3.3.4/psycopg_c-3.3.4-cp312-cp312-linux_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'" },
+  { url = "https://github.com/paperless-ngx/builder/releases/download/psycopg-trixie-3.3.4/psycopg_c-3.3.4-cp312-cp312-linux_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.12'" },
+  { url = "https://github.com/paperless-ngx/builder/releases/download/psycopg-trixie-3.3.4/psycopg_c-3.3.4-cp314-cp314-linux_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.14'" },
+  { url = "https://github.com/paperless-ngx/builder/releases/download/psycopg-trixie-3.3.4/psycopg_c-3.3.4-cp314-cp314-linux_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.14'" },
+]
