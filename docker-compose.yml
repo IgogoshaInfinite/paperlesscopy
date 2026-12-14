@@ -34,8 +34,16 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.dev
+    command: python3 manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8000:8000"
     volumes:
       - .:/usr/src/paperless
+    env_file: docker-compose.env
+    environment:
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_DEBUG: "true"
     depends_on:
       db:
         condition: service_healthy

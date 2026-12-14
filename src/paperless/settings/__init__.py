@@ -1,0 +1,193 @@
+# переменные окружения
+import os
+# системная папка временных файлов (SCRATCH_DIR)
+import tempfile
+# пути к папкам
+from pathlib import Path
+
+# ошибка неверных настроек (SECRET_KEY)
+from django.core.exceptions import ImproperlyConfigured
+# загрузка paperless.conf
+from dotenv import load_dotenv
+
+# DATABASES (settings/custom.py)
+from paperless.settings.custom import parse_db_settings
+# адреса приложения (settings/custom.py)
+from paperless.settings.custom import parse_hosting_settings
+# bool из переменной (settings/parsers.py)
+from paperless.settings.parsers import get_bool_from_env
+# список из переменной (settings/parsers.py)
+from paperless.settings.parsers import get_list_from_env
+# путь из переменной (settings/parsers.py)
+from paperless.settings.parsers import get_path_from_env
+
+# Tap paperless.conf if it's available
+for path in [
+    os.getenv("PAPERLESS_CONFIGURATION_PATH"),
+    "../paperless.conf",
+    "/etc/paperless.conf",
+    "/usr/local/etc/paperless.conf",
+]:
+    if path and Path(path).exists():
+        load_dotenv(path)
+        break
+
+# NEVER RUN WITH DEBUG IN PRODUCTION.
+DEBUG = get_bool_from_env("PAPERLESS_DEBUG", "NO")
+
+
+###############################################################################
+# Directories                                                                 #
+###############################################################################
+
+BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent
+
+STATIC_ROOT = get_path_from_env("PAPERLESS_STATICDIR", BASE_DIR.parent / "static")
+
+MEDIA_ROOT = get_path_from_env("PAPERLESS_MEDIA_ROOT", BASE_DIR.parent / "media")
+ORIGINALS_DIR = MEDIA_ROOT / "documents" / "originals"
+ARCHIVE_DIR = MEDIA_ROOT / "documents" / "archive"
+THUMBNAIL_DIR = MEDIA_ROOT / "documents" / "thumbnails"
+
+DATA_DIR = get_path_from_env("PAPERLESS_DATA_DIR", BASE_DIR.parent / "data")
+
+CONSUMPTION_DIR = get_path_from_env(
+    "PAPERLESS_CONSUMPTION_DIR",
+    BASE_DIR.parent / "consume",
+)
+
+# This will be created if it doesn't exist
+SCRATCH_DIR = get_path_from_env(
+    "PAPERLESS_SCRATCH_DIR",
+    Path(tempfile.gettempdir()) / "paperless",
+)
+
+###############################################################################
+# Application Definition                                                      #
+###############################################################################
+
+INSTALLED_APPS = [
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "paperless",
+    "django.contrib.admin",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "paperless.urls"
+
+
+FORCE_SCRIPT_NAME, BASE_URL, LOGIN_URL, LOGIN_REDIRECT_URL, LOGOUT_REDIRECT_URL = (
+    parse_hosting_settings()
+)
+
+WSGI_APPLICATION = "paperless.wsgi.application"
+
+STATIC_URL = os.getenv("PAPERLESS_STATIC_URL", BASE_URL + "static/")
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+###############################################################################
+# Security                                                                    #
+###############################################################################
+
+# X-Frame options for embedded PDF display:
+X_FRAME_OPTIONS = "SAMEORIGIN"
+
+ALLOWED_HOSTS = get_list_from_env("PAPERLESS_ALLOWED_HOSTS", default=["*"])
+if ALLOWED_HOSTS != ["*"]:
+    # always allow localhost. Necessary e.g. for healthcheck in docker.
+    ALLOWED_HOSTS.append("localhost")
+
+SECRET_KEY = os.getenv("PAPERLESS_SECRET_KEY")
+if not (SECRET_KEY or "").strip() or SECRET_KEY == "change-me":  # pragma: no cover
+    raise ImproperlyConfigured(
+        "PAPERLESS_SECRET_KEY is not set or is the default 'change-me' value. "
+        "A unique, secret key is required for secure operation. "
+        'Generate one with: python3 -c "import secrets; print(secrets.token_urlsafe(64))"',
+    )
+
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
+]
+
+# Disable Django's artificial limit on the number of form fields to submit at
+# once. This is a protection against overloading the server, but since this is
+# a self-hosted sort of gig, the benefits of being able to mass-delete a ton
+# of log entries outweigh the benefits of such a safeguard.
+
+DATA_UPLOAD_MAX_NUMBER_FIELDS = None
+
+COOKIE_PREFIX = os.getenv("PAPERLESS_COOKIE_PREFIX", "")
+
+CSRF_COOKIE_NAME = f"{COOKIE_PREFIX}csrftoken"
+SESSION_COOKIE_NAME = f"{COOKIE_PREFIX}sessionid"
+LANGUAGE_COOKIE_NAME = f"{COOKIE_PREFIX}django_language"
+
+
+###############################################################################
+# Database                                                                    #
+###############################################################################
+
+DATABASES = parse_db_settings(DATA_DIR)
+
+if os.getenv("PAPERLESS_DBENGINE") == "mariadb":
+    # Silence Django error on old MariaDB versions.
+    # VARCHAR can support > 255 in modern versions
+    # https://docs.djangoproject.com/en/4.1/ref/checks/#database
+    # https://mariadb.com/kb/en/innodb-system-variables/#innodb_large_prefix
+    SILENCED_SYSTEM_CHECKS = ["mysql.W003"]
+
+DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
+
+###############################################################################
+# Internationalization                                                        #
+###############################################################################
+
+LANGUAGE_CODE = "en-us"
+
+TIME_ZONE = os.getenv("PAPERLESS_TIME_ZONE", "UTC")
+
+USE_I18N = True
+
+# Исправление: USE_L10N = True из оригинала убран - Django 5.0 удалил эту настройку
+
+USE_TZ = True

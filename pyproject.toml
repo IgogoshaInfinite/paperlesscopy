@@ -21,6 +21,7 @@ dependencies = [
   # WARNING: django does not use semver.
   #          Only patch versions are guaranteed to not introduce breaking changes.
   "django~=5.2.13",
+  "python-dotenv~=1.2.1",
 ]
 # Необязательные группы; docker/Dockerfile.dev ставит все (uv export --all-extras)
 [project.optional-dependencies]
