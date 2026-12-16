@@ -1,10 +1,8 @@
 # Byte-compiled / optimized / DLL files
-# кэш байткода Python (в контейнере отключен PYTHONDONTWRITEBYTECODE, docker/Dockerfile.dev)
 __pycache__/
 *.py[cod]
 
 # Unit test / coverage reports
-# отчеты pytest и coverage
 htmlcov/
 .coverage
 .coverage.*
@@ -24,14 +22,11 @@ junit.xml
 .vscode
 
 # Other stuff that doesn't belong
-# виртуальные окружения при установке через uv без Docker
 .virtualenv
 virtualenv
 /venv
 .venv/
-# Отличие от оригинала: строки /docker-compose.yml нет - в корне наш compose для разработки
-# (в оригинале туда копируют один из docker/compose/*.yml)
-# секреты для docker-compose.yml (PAPERLESS_SECRET_KEY)
+# Отличие от оригинала: нет /docker-compose.yml - в корне наш compose для разработки
 /docker-compose.env
 .ruff_cache/
 .mypy_cache/
@@ -40,7 +35,6 @@ virtualenv
 /static/
 
 # Stored PDFs
-# рабочие папки и конфиг; пути по умолчанию - src/paperless/settings/__init__.py
 /media/
 /data/
 /paperless.conf

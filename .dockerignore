@@ -1,4 +1,3 @@
-# Что не отправлять в контекст сборки (docker compose build, контекст - корень проекта)
 # Tool caches
 **/__pycache__
 **/.ruff_cache/
@@ -11,7 +10,6 @@
 # VCS
 .git
 # Local folders
-# рабочие папки с документами; в контейнер приходят через volume (docker-compose.yml)
 ./export
 ./consume
 ./media

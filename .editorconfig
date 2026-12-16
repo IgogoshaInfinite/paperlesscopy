@@ -1,9 +1,7 @@
-# Правила форматирования для редактора (VS Code - расширение EditorConfig, PyCharm - сам)
 # EditorConfig: http://EditorConfig.org
 
 root = true
 
-# Все файлы по умолчанию: табы, LF (а не CRLF Windows), пустая строка в конце
 [*]
 indent_style = tab
 indent_size = 2
@@ -13,21 +11,17 @@ end_of_line = lf
 charset = utf-8
 max_line_length = 79
 
-# shell-скрипты production-образа (docker/rootfs, этап 15)
 [*.sh]
 indent_style = tab
 indent_size = 1
 
-# фронтенд и HTML-шаблоны
 [{*.html,*.css,*.js}]
 max_line_length = off
 
-# Python - 4 пробела (PEP 8)
 [*.py]
 indent_size = 4
 indent_style = space
 
-# YAML не допускает табы (docker-compose.yml)
 [*.{yml,yaml}]
 indent_style = space
 
@@ -43,10 +37,8 @@ indent_style = space
 [**/test_*.py]
 max_line_length = off
 
-# docker/Dockerfile.dev
 [Dockerfile*]
 indent_style = space
 
-# pyproject.toml
 [*.toml]
 indent_style = space
