@@ -107,6 +107,8 @@ omit = [
   # Исправление: в оригинале без src/ - путь считается от корня проекта, и файлы не исключались
   "src/manage.py",
   "src/paperless/wsgi.py",
+  "src/conftest.py",  # 1/7
+  "src/paperless_testing/*",  # 1/7
 ]
 [tool.coverage.report]
 exclude_also = [
