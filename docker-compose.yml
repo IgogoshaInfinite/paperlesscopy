@@ -39,6 +39,9 @@ services:
     # 1/1
     volumes:
       - .:/usr/src/paperless
+      - data:/usr/src/paperless/data  # 1/6
+      - media:/usr/src/paperless/media  # 1/6
+      - ./consume:/usr/src/paperless/consume  # 1/6
     # 1/1
     # 1/2
     env_file: docker-compose.env
@@ -63,6 +66,9 @@ services:
     command: celery --app paperless worker --loglevel INFO --without-mingle --without-gossip
     volumes:
       - .:/usr/src/paperless
+      - data:/usr/src/paperless/data  # 1/6
+      - media:/usr/src/paperless/media  # 1/6
+      - ./consume:/usr/src/paperless/consume  # 1/6
     env_file: docker-compose.env
     environment:
       PAPERLESS_REDIS: redis://broker:6379
@@ -77,6 +83,8 @@ services:
   # 1/5
 # 1/1
 volumes:
+  data:  # 1/6
+  media:  # 1/6
   pgdata:
   redisdata:
 # 1/1
