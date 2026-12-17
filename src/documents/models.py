@@ -1,0 +1,128 @@
+# файл 1/8
+# 1/8
+# дата по умолчанию для created
+import datetime
+# неизменяемые константы класса
+from typing import Final
+
+# пользователь - владелец объекта
+from django.contrib.auth.models import User
+# поля и модели
+from django.db import models
+# текущее время для added
+from django.utils import timezone
+# перевод строк
+from django.utils.translation import gettext_lazy as _
+# тип вычисляемого поля content_length
+from django.db.models import PositiveIntegerField
+# длина строки в базе для content_length
+from django.db.models.functions import Length
+
+
+# Абстрактная модель с владельцем; от нее наследуются Document и будущие справочники
+class ModelWithOwner(models.Model):
+    owner = models.ForeignKey(
+        User,
+        blank=True,
+        null=True,
+        default=None,
+        on_delete=models.SET_NULL,
+        verbose_name=_("owner"),
+    )
+
+    class Meta:
+        abstract = True
+
+
+# Документ: текст, файлы на диске и метаданные; админка в documents/admin.py
+class Document(ModelWithOwner):  # type: ignore[django-manager-missing]
+    MAX_STORED_FILENAME_LENGTH: Final[int] = 1024
+
+    title = models.CharField(_("title"), max_length=128, blank=True, db_index=True)
+
+    content = models.TextField(
+        _("content"),
+        blank=True,
+        help_text=_(
+            "The raw, text-only data of the document. This field is "
+            "primarily used for searching.",
+        ),
+    )
+
+    content_length = models.GeneratedField(
+        expression=Length("content"),
+        output_field=PositiveIntegerField(default=0),
+        db_persist=True,
+        null=False,
+        serialize=False,
+        help_text="Length of the content field in characters. Automatically maintained by the database for faster statistics computation.",
+    )
+
+    mime_type = models.CharField(_("mime type"), max_length=256, editable=False)
+
+    checksum = models.CharField(
+        _("checksum"),
+        max_length=64,
+        editable=False,
+        db_index=True,
+        help_text=_("The checksum of the original document."),
+    )
+
+    created = models.DateField(
+        _("created"),
+        default=datetime.date.today,
+        db_index=True,
+    )
+
+    modified = models.DateTimeField(
+        _("modified"),
+        auto_now=True,
+        editable=False,
+        db_index=True,
+    )
+
+    added = models.DateTimeField(
+        _("added"),
+        default=timezone.now,
+        editable=False,
+        db_index=True,
+    )
+
+    filename = models.FilePathField(
+        _("filename"),
+        max_length=MAX_STORED_FILENAME_LENGTH,
+        editable=False,
+        default=None,
+        unique=True,
+        null=True,
+        help_text=_("Current filename in storage"),
+    )
+
+    original_filename = models.CharField(
+        _("original filename"),
+        max_length=MAX_STORED_FILENAME_LENGTH,
+        editable=False,
+        default=None,
+        unique=False,
+        null=True,
+        help_text=_("The original name of the file when it was uploaded"),
+    )
+
+    class Meta:
+        ordering = ("-created",)
+        verbose_name = _("document")
+        verbose_name_plural = _("documents")
+        indexes = [
+            models.Index(fields=["owner", "created"]),
+        ]
+
+    # Строка в админке и логах: дата и заголовок
+    def __str__(self) -> str:
+        created = self.created.isoformat()
+
+        res = f"{created}"
+
+        if self.title:
+            res += f" {self.title}"
+        return res
+# 1/8

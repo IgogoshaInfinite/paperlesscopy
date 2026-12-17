@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "paperless",
+    "documents.apps.DocumentsConfig",  # 1/8
     "django.contrib.admin",
 ]
 
