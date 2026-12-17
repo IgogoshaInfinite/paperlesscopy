@@ -35,6 +35,25 @@ services:
       - .:/usr/src/paperless
     env_file: docker-compose.env
     environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_DEBUG: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    command: celery --app paperless worker --loglevel INFO --without-mingle --without-gossip
+    volumes:
+      - .:/usr/src/paperless
+    env_file: docker-compose.env
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
       PAPERLESS_DBHOST: db
       PAPERLESS_DBENGINE: postgresql
       PAPERLESS_DEBUG: "true"

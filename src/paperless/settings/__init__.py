@@ -4,6 +4,8 @@ import os
 import tempfile
 # пути к папкам
 from pathlib import Path
+# неизменяемые настройки
+from typing import Final
 
 # ошибка неверных настроек (SECRET_KEY)
 from django.core.exceptions import ImproperlyConfigured
@@ -14,8 +16,12 @@ from dotenv import load_dotenv
 from paperless.settings.custom import parse_db_settings
 # адреса приложения (settings/custom.py)
 from paperless.settings.custom import parse_hosting_settings
+# адрес Redis для Celery (settings/custom.py)
+from paperless.settings.custom import parse_redis_url
 # bool из переменной (settings/parsers.py)
 from paperless.settings.parsers import get_bool_from_env
+# число из переменной (settings/parsers.py)
+from paperless.settings.parsers import get_int_from_env
 # список из переменной (settings/parsers.py)
 from paperless.settings.parsers import get_list_from_env
 # путь из переменной (settings/parsers.py)
@@ -97,6 +103,11 @@ FORCE_SCRIPT_NAME, BASE_URL, LOGIN_URL, LOGIN_REDIRECT_URL, LOGOUT_REDIRECT_URL 
 WSGI_APPLICATION = "paperless.wsgi.application"
 
 STATIC_URL = os.getenv("PAPERLESS_STATIC_URL", BASE_URL + "static/")
+
+_CELERY_REDIS_URL, _CHANNELS_REDIS_URL = parse_redis_url(
+    os.getenv("PAPERLESS_REDIS", None),
+)
+_REDIS_KEY_PREFIX = os.getenv("PAPERLESS_REDIS_PREFIX", "")
 
 TEMPLATES = [
     {
@@ -191,3 +202,43 @@ USE_I18N = True
 # Исправление: USE_L10N = True из оригинала убран - Django 5.0 удалил эту настройку
 
 USE_TZ = True
+
+###############################################################################
+# Task queue                                                                  #
+###############################################################################
+
+# https://docs.celeryq.dev/en/stable/userguide/configuration.html
+
+CELERY_BROKER_URL = _CELERY_REDIS_URL
+CELERY_RESULT_BACKEND = _CELERY_REDIS_URL
+CELERY_RESULT_SERIALIZER = "signed-pickle"
+# Results are only needed for chord synchronization
+# a short TTL avoids Redis memory accumulation.
+CELERY_RESULT_EXPIRES = 3600
+CELERY_TIMEZONE = TIME_ZONE
+
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False
+CELERY_WORKER_CONCURRENCY: Final[int] = get_int_from_env("PAPERLESS_TASK_WORKERS", 1)
+TASK_WORKERS = CELERY_WORKER_CONCURRENCY
+CELERY_WORKER_MAX_TASKS_PER_CHILD = 1
+CELERY_WORKER_SEND_TASK_EVENTS = True
+CELERY_TASK_SEND_SENT_EVENT = True
+# Исправление: убран CELERY_SEND_TASK_SENT_EVENT = True - старое имя, Celery 5 его не читает
+CELERY_BROKER_CONNECTION_RETRY = True
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "global_keyprefix": _REDIS_KEY_PREFIX,
+}
+CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {
+    "global_keyprefix": _REDIS_KEY_PREFIX,
+}
+
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_TIME_LIMIT: Final[int] = get_int_from_env("PAPERLESS_WORKER_TIMEOUT", 1800)
+
+# https://docs.celeryq.dev/en/stable/userguide/configuration.html#task-serializer
+# Uses HMAC-signed pickle to prevent RCE via malicious messages on an exposed Redis broker.
+# The signed-pickle serializer is registered in paperless/celery.py.
+CELERY_TASK_SERIALIZER = "signed-pickle"
+# https://docs.celeryq.dev/en/stable/userguide/configuration.html#std-setting-accept_content
+CELERY_ACCEPT_CONTENT = ["application/json", "application/x-signed-pickle"]
