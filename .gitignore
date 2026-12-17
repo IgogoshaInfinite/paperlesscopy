@@ -1,3 +1,4 @@
+# шаг 1/1
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -46,3 +47,4 @@ virtualenv
 
 # celery schedule file
 celerybeat-schedule*
+# конец шага 1/1

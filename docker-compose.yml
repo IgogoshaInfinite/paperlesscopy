@@ -1,3 +1,4 @@
+# шаг 1/1
 # Отличие от оригинала: свой compose для разработки на основе docker/compose/docker-compose.postgres.yml
 services:
   broker:
@@ -28,22 +29,32 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.dev
+    # конец шага 1/1
+    # шаг 1/2
     command: python3 manage.py runserver 0.0.0.0:8000
     ports:
       - "8000:8000"
+    # конец шага 1/2
+    # шаг 1/1
     volumes:
       - .:/usr/src/paperless
+    # конец шага 1/1
+    # шаг 1/2
     env_file: docker-compose.env
     environment:
-      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_REDIS: redis://broker:6379  # шаг 1/5
       PAPERLESS_DBHOST: db
       PAPERLESS_DBENGINE: postgresql
       PAPERLESS_DEBUG: "true"
+    # конец шага 1/2
+    # шаг 1/1
     depends_on:
       db:
         condition: service_healthy
       broker:
         condition: service_healthy
+    # конец шага 1/1
+  # шаг 1/5
   worker:
     build:
       context: .
@@ -62,6 +73,9 @@ services:
         condition: service_healthy
       broker:
         condition: service_healthy
+  # конец шага 1/5
+# шаг 1/1
 volumes:
   pgdata:
   redisdata:
+# конец шага 1/1

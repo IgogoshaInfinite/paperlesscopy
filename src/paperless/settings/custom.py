@@ -1,3 +1,4 @@
+# шаг 1/2
 # переменные окружения
 import os
 # тип папки данных
@@ -25,7 +26,10 @@ def parse_hosting_settings() -> tuple[str | None, str, str, str, str]:
     )
     return script_name, base_url, login_url, login_redirect_url, logout_redirect_url
 
+# конец шага 1/2
 
+
+# шаг 1/5
 def parse_redis_url(env_redis: str | None) -> tuple[str, str]:
     """
     Gets the Redis information from the environment or a default and handles
@@ -62,8 +66,10 @@ def parse_redis_url(env_redis: str | None) -> tuple[str, str]:
 
     # Not a socket
     return (env_redis, env_redis)
+# конец шага 1/5
 
 
+# шаг 1/2
 def parse_db_settings(data_dir: Path) -> dict[str, dict[str, Any]]:
     """Parse database settings from environment variables.
 
@@ -201,3 +207,4 @@ def parse_db_settings(data_dir: Path) -> dict[str, dict[str, Any]]:
     )
 
     return {"default": db_config}
+# конец шага 1/2

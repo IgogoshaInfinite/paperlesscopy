@@ -1,3 +1,4 @@
+# шаг 1/3
 # подмена os.environ
 import os
 # проверка путей
@@ -668,3 +669,4 @@ class TestGetJsonFromEnv:
 
         with pytest.raises(ValueError, match=match):
             get_json_from_env("TEST_ENV", [], list)
+# конец шага 1/3

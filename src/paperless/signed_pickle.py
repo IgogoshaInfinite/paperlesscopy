@@ -1,3 +1,4 @@
+# шаг 1/5
 from __future__ import annotations
 
 # HMAC-подпись сообщений
@@ -46,3 +47,4 @@ def signed_pickle_loads(payload: bytes) -> Any:
         raise SignedPickleError(msg)
 
     return pickle.loads(data)
+# конец шага 1/5

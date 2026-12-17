@@ -1,3 +1,4 @@
+# шаг 1/2
 # переменные окружения
 import os
 # системная папка временных файлов (SCRATCH_DIR)
@@ -5,7 +6,7 @@ import tempfile
 # пути к папкам
 from pathlib import Path
 # неизменяемые настройки
-from typing import Final
+from typing import Final  # шаг 1/5
 
 # ошибка неверных настроек (SECRET_KEY)
 from django.core.exceptions import ImproperlyConfigured
@@ -17,11 +18,11 @@ from paperless.settings.custom import parse_db_settings
 # адреса приложения (settings/custom.py)
 from paperless.settings.custom import parse_hosting_settings
 # адрес Redis для Celery (settings/custom.py)
-from paperless.settings.custom import parse_redis_url
+from paperless.settings.custom import parse_redis_url  # шаг 1/5
 # bool из переменной (settings/parsers.py)
 from paperless.settings.parsers import get_bool_from_env
 # число из переменной (settings/parsers.py)
-from paperless.settings.parsers import get_int_from_env
+from paperless.settings.parsers import get_int_from_env  # шаг 1/5
 # список из переменной (settings/parsers.py)
 from paperless.settings.parsers import get_list_from_env
 # путь из переменной (settings/parsers.py)
@@ -103,12 +104,16 @@ FORCE_SCRIPT_NAME, BASE_URL, LOGIN_URL, LOGIN_REDIRECT_URL, LOGOUT_REDIRECT_URL 
 WSGI_APPLICATION = "paperless.wsgi.application"
 
 STATIC_URL = os.getenv("PAPERLESS_STATIC_URL", BASE_URL + "static/")
+# конец шага 1/2
 
+# шаг 1/5
 _CELERY_REDIS_URL, _CHANNELS_REDIS_URL = parse_redis_url(
     os.getenv("PAPERLESS_REDIS", None),
 )
 _REDIS_KEY_PREFIX = os.getenv("PAPERLESS_REDIS_PREFIX", "")
+# конец шага 1/5
 
+# шаг 1/2
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -202,7 +207,9 @@ USE_I18N = True
 # Исправление: USE_L10N = True из оригинала убран - Django 5.0 удалил эту настройку
 
 USE_TZ = True
+# конец шага 1/2
 
+# шаг 1/5
 ###############################################################################
 # Task queue                                                                  #
 ###############################################################################
@@ -242,3 +249,4 @@ CELERY_TASK_TIME_LIMIT: Final[int] = get_int_from_env("PAPERLESS_WORKER_TIMEOUT"
 CELERY_TASK_SERIALIZER = "signed-pickle"
 # https://docs.celeryq.dev/en/stable/userguide/configuration.html#std-setting-accept_content
 CELERY_ACCEPT_CONTENT = ["application/json", "application/x-signed-pickle"]
+# конец шага 1/5

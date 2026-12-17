@@ -1,3 +1,4 @@
+# шаг 1/2
 """
 WSGI config for paperless project.
 
@@ -25,3 +26,4 @@ from paperless.version import __full_version_str__  # noqa: E402
 
 logger = logging.getLogger("paperless.wsgi")
 logger.info(f"[init] Paperless-ngx version: v{__full_version_str__}")
+# конец шага 1/2
