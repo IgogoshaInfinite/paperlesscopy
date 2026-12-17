@@ -1,4 +1,5 @@
-# шаг 1/2
+# файл 1/2
+# 1/2
 # копия словаря defaults (parse_dict_from_str)
 import copy
 # переменные окружения
@@ -377,4 +378,4 @@ def get_json_from_env(
         )
 
     return parsed
-# конец шага 1/2
+# 1/2

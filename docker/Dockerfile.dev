@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# шаг 1/1
+# файл 1/1
+# 1/1
 # Отличие от оригинала: образ для разработки на основе production Dockerfile оригинала, без s6-overlay, фронтенда и OCR
 
 FROM ghcr.io/astral-sh/uv:0.13.5-python3.14-trixie-slim@sha256:d8e732839dfc4225a1ff698803b478b2223c05636c055d3add41ab9dbec0f315
@@ -39,8 +40,9 @@ COPY ["pyproject.toml", "uv.lock", "/usr/src/paperless/src/"]
 
 RUN set -eux \
   && echo "Installing Python requirements" \
-    # шаг 1/3: следующая строка
+    # 1/3
     && uv export --quiet --all-extras --format requirements-txt --output-file requirements.txt \
+    # 1/3
     && uv pip install --no-cache --system --no-python-downloads --python-preference system \
       --requirements requirements.txt
-# конец шага 1/1
+# 1/1

@@ -1,4 +1,5 @@
-# шаг 1/2
+# файл 1/2
+# 1/2
 # неизменяемая константа
 from typing import Final
 
@@ -8,4 +9,4 @@ __version__: Final[tuple[int, int, int]] = (3, 4, 1)
 __full_version_str__: Final[str] = ".".join(map(str, __version__))
 # Version string like X.Y
 __major_minor_version_str__: Final[str] = ".".join(map(str, __version__[:-1]))
-# конец шага 1/2
+# 1/2

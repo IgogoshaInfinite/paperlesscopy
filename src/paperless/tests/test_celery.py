@@ -1,4 +1,5 @@
-# шаг 1/5
+# файл 1/5
+# 1/5
 # подпись вручную для теста чужого ключа
 import hmac
 # неподписанный pickle для тестов подделки
@@ -78,4 +79,4 @@ class TestSignedPickleSerializer:
         # Raw pickle won't have a valid HMAC prefix
         with pytest.raises(ValueError, match="HMAC verification failed"):
             signed_pickle_loads(b"\x00" * HMAC_SIZE + raw_pickle)
-# конец шага 1/5
+# 1/5

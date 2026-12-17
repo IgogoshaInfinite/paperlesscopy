@@ -1,4 +1,5 @@
-# шаг 1/4
+# файл 1/4
+# 1/4
 # подмена os.environ
 import os
 # тип tmp_path
@@ -12,12 +13,12 @@ from pytest_mock import MockerFixture
 # тестируемые функции (settings/custom.py)
 from paperless.settings.custom import parse_db_settings
 from paperless.settings.custom import parse_hosting_settings
-from paperless.settings.custom import parse_redis_url  # шаг 1/5
+from paperless.settings.custom import parse_redis_url  # 1/5
 
-# конец шага 1/4
+# 1/4
 
 
-# шаг 1/5
+# 1/5
 # Тесты parse_redis_url
 class TestRedisSocketConversion:
     @pytest.mark.parametrize(
@@ -111,10 +112,10 @@ class TestRedisSocketConversion:
         """
         result = parse_redis_url(input_url)
         assert expected == result
-# конец шага 1/5
+# 1/5
 
 
-# шаг 1/4
+# 1/4
 # Тесты parse_hosting_settings
 class TestParseHostingSettings:
     @pytest.mark.parametrize(
@@ -475,4 +476,4 @@ class TestParseDbSettings:
         settings = parse_db_settings(tmp_path)
 
         assert settings == expected_database_settings
-# конец шага 1/4
+# 1/4

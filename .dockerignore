@@ -1,4 +1,5 @@
-# шаг 1/1
+# файл 1/1
+# 1/1
 # Tool caches
 **/__pycache__
 **/.ruff_cache/
@@ -15,4 +16,4 @@
 ./consume
 ./media
 ./data
-# конец шага 1/1
+# 1/1
