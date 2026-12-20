@@ -291,7 +291,14 @@ CELERY_ACCEPT_CONTENT = ["application/json", "application/x-signed-pickle"]
 ###############################################################################
 
 CONSUMER_DELETE_DUPLICATES = get_bool_from_env("PAPERLESS_CONSUMER_DELETE_DUPLICATES")  # 2/3
+# 2/2
 
+# 2/4
+# Trigger a script after every successful document consumption?
+PRE_CONSUME_SCRIPT = os.getenv("PAPERLESS_PRE_CONSUME_SCRIPT")
+# 2/4
+
+# 2/2
 THUMBNAIL_FONT_NAME = os.getenv(
     "PAPERLESS_THUMBNAIL_FONT_NAME",
     "/usr/share/fonts/liberation/LiberationSerif-Regular.ttf",

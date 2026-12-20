@@ -2,6 +2,8 @@
 # 2/3
 # дата создания из времени изменения файла
 import datetime
+# окружение для скрипта
+import os  # 2/4
 # копирование файлов в _write
 import shutil
 # рабочая папка обработки
@@ -62,6 +64,8 @@ from documents.utils import compute_checksum
 from documents.utils import copy_basic_file_stats
 # копирование файла с временем (documents/utils.py)
 from documents.utils import copy_file_with_basic_stats
+# запуск скрипта (documents/utils.py)
+from documents.utils import run_subprocess  # 2/4
 # контекст для парсера (paperless/parsers/__init__.py)
 from paperless.parsers import ParserContext
 # тип класса парсера (paperless/parsers/__init__.py)
@@ -91,6 +95,8 @@ class ConsumerStatusShortMessage(StrEnum):
     DOCUMENT_ALREADY_EXISTS = "document_already_exists"
     DOCUMENT_ALREADY_EXISTS_IN_TRASH = "document_already_exists_in_trash"
     FILE_NOT_FOUND = "file_not_found"
+    PRE_CONSUME_SCRIPT_NOT_FOUND = "pre_consume_script_not_found"  # 2/4
+    PRE_CONSUME_SCRIPT_ERROR = "pre_consume_script_error"  # 2/4
     NEW_FILE = "new_file"
     UNSUPPORTED_TYPE = "unsupported_type"
     PARSING_DOCUMENT = "parsing_document"
@@ -164,7 +170,53 @@ class ConsumerPlugin(
     ConsumeTaskPlugin,
 ):
     logging_name = LOGGING_NAME
+    # 2/3
 
+    # 2/4
+    def run_pre_consume_script(self) -> None:
+        """
+        If one is configured and exists, run the pre-consume script and
+        handle its output and/or errors
+        """
+        if not settings.PRE_CONSUME_SCRIPT:
+            return
+
+        if not Path(settings.PRE_CONSUME_SCRIPT).is_file():
+            self._fail(
+                ConsumerStatusShortMessage.PRE_CONSUME_SCRIPT_NOT_FOUND,
+                f"Configured pre-consume script "
+                f"{settings.PRE_CONSUME_SCRIPT} does not exist.",
+            )
+
+        self.log.info(f"Executing pre-consume script {settings.PRE_CONSUME_SCRIPT}")
+
+        working_file_path = str(self.working_copy)
+        original_file_path = str(self.input_doc.original_file)
+
+        script_env = os.environ.copy()
+        script_env["DOCUMENT_SOURCE_PATH"] = original_file_path
+        script_env["DOCUMENT_WORKING_PATH"] = working_file_path
+        script_env["TASK_ID"] = self.task_id or ""
+
+        try:
+            run_subprocess(
+                [
+                    settings.PRE_CONSUME_SCRIPT,
+                ],
+                script_env,
+                self.log,
+            )
+
+        except Exception as e:
+            self._fail(
+                ConsumerStatusShortMessage.PRE_CONSUME_SCRIPT_ERROR,
+                f"Error while executing pre-consume script: {e}",
+                exc_info=True,
+                exception=e,
+            )
+    # 2/4
+
+    # 2/3
     def run(self) -> "ConsumeFileSuccessResult":
         """
         Return the document object if it was successfully created.
@@ -201,6 +253,8 @@ class ConsumerPlugin(
                     ConsumerStatusShortMessage.UNSUPPORTED_TYPE,
                     f"Unsupported mime type {mime_type}",
                 )
+
+            self.run_pre_consume_script()  # 2/4
 
             # This doesn't parse the document yet, but gives us a parser.
             with parser_class() as document_parser:
