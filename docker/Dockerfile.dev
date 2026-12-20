@@ -20,6 +20,10 @@ ARG RUNTIME_PACKAGES="\
   curl \
   # Timezones support
   tzdata \
+  # 2/2
+  # fonts for text file thumbnail generation
+  fonts-liberation \
+  # 2/2
   # PostgreSQL
   postgresql-client"
 

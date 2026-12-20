@@ -252,3 +252,14 @@ CELERY_TASK_SERIALIZER = "signed-pickle"
 # https://docs.celeryq.dev/en/stable/userguide/configuration.html#std-setting-accept_content
 CELERY_ACCEPT_CONTENT = ["application/json", "application/x-signed-pickle"]
 # 1/5
+
+# 2/2
+###############################################################################
+# Paperless Specific Settings                                                 #
+###############################################################################
+
+THUMBNAIL_FONT_NAME = os.getenv(
+    "PAPERLESS_THUMBNAIL_FONT_NAME",
+    "/usr/share/fonts/liberation/LiberationSerif-Regular.ttf",
+)
+# 2/2

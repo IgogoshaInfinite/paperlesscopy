@@ -1,0 +1,3 @@
+# файл 2/2
+# Отличие от оригинала: в оригинале .gitattributes нет. Git for Windows с core.autocrlf=true меняет LF на CRLF, а тесты сравнивают образцы побайтно
+**/tests/samples/** -text

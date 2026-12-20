@@ -206,6 +206,12 @@ class ParserRegistry:
         that log output is predictable; scoring determines which parser wins
         at runtime regardless of registration order.
         """
+        # 2/2
+        # текстовый парсер (paperless/parsers/text.py)
+        from paperless.parsers.text import TextDocumentParser
+
+        self.register_builtin(TextDocumentParser)
+        # 2/2
 
     # ------------------------------------------------------------------
     # Discovery
