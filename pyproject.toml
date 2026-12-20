@@ -18,11 +18,16 @@ classifiers = [
 ]
 dependencies = [
   "celery[redis]~=5.6.2",  # 1/5
+  "channels~=4.2",  # 2/3
+  "channels-redis~=4.2",  # 2/3
   # WARNING: django does not use semver.
   #          Only patch versions are guaranteed to not introduce breaking changes.
   "django~=5.2.13",
+  "django-soft-delete~=1.0.18",  # 2/3
+  "filelock>=3.32,<4.3",  # 2/3
   "ocrmypdf[heic]>=17.12,<17.13",  # 2/2
   "python-dotenv~=1.2.1",  # 1/2
+  "python-magic~=0.4.27",  # 2/3
   "redis[hiredis]~=6.4.0",  # 1/5
 ]
 [project.optional-dependencies]
@@ -99,6 +104,7 @@ testpaths = [
 
 [tool.pytest_env]
 PAPERLESS_SECRET_KEY = "test-secret-key-do-not-use-in-production"
+PAPERLESS_CHANNELS_BACKEND = "channels.layers.InMemoryChannelLayer"  # 2/3
 
 [tool.coverage.run]
 source = [

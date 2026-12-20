@@ -58,6 +58,15 @@ ARCHIVE_DIR = MEDIA_ROOT / "documents" / "archive"
 THUMBNAIL_DIR = MEDIA_ROOT / "documents" / "thumbnails"
 
 DATA_DIR = get_path_from_env("PAPERLESS_DATA_DIR", BASE_DIR.parent / "data")
+# 1/2
+
+# 2/3
+# Lock file for synchronizing changes to the MEDIA directory across multiple
+# threads.
+MEDIA_LOCK = MEDIA_ROOT / "media.lock"
+# 2/3
+
+# 1/2
 
 CONSUMPTION_DIR = get_path_from_env(
     "PAPERLESS_CONSUMPTION_DIR",
@@ -131,6 +140,29 @@ TEMPLATES = [
         },
     },
 ]
+# 1/2
+
+# 2/3
+_CHANNELS_BACKEND = os.environ.get(
+    "PAPERLESS_CHANNELS_BACKEND",
+    "channels_redis.pubsub.RedisPubSubChannelLayer",
+)
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": _CHANNELS_BACKEND,
+    },
+}
+
+if _CHANNELS_BACKEND.startswith("channels_redis."):
+    CHANNEL_LAYERS["default"]["CONFIG"] = {
+        "hosts": [_CHANNELS_REDIS_URL],
+        "capacity": 2000,  # default 100
+        "expiry": 15,  # default 60
+        "prefix": _REDIS_KEY_PREFIX,
+    }
+# 2/3
+
+# 1/2
 
 ###############################################################################
 # Security                                                                    #
@@ -257,6 +289,8 @@ CELERY_ACCEPT_CONTENT = ["application/json", "application/x-signed-pickle"]
 ###############################################################################
 # Paperless Specific Settings                                                 #
 ###############################################################################
+
+CONSUMER_DELETE_DUPLICATES = get_bool_from_env("PAPERLESS_CONSUMER_DELETE_DUPLICATES")  # 2/3
 
 THUMBNAIL_FONT_NAME = os.getenv(
     "PAPERLESS_THUMBNAIL_FONT_NAME",

@@ -1,0 +1,495 @@
+# файл 2/3
+# 2/3
+# копирование образцов
+import shutil
+# временная папка фиктивного парсера
+import tempfile
+# пути к файлам
+from pathlib import Path
+# подмена magic и реестра
+from unittest import mock
+
+# SCRATCH_DIR для фиктивного парсера
+from django.conf import settings
+# тесты с базой данных
+from django.test import TestCase
+# CONSUMER_DELETE_DUPLICATES в тестах
+from django.test import override_settings
+
+# ошибка обработки (documents/consumer.py)
+from documents.consumer import ConsumerError
+# переопределения (documents/data_models.py)
+from documents.data_models import DocumentMetadataOverrides
+# модель документа (documents/models.py)
+from documents.models import Document
+# ошибка разбора для FaultyParser (documents/parsers.py)
+from documents.parsers import ParseError
+# статусы прогресса (documents/plugins/helpers.py)
+from documents.plugins.helpers import ProgressStatusOptions
+# get_consumer (documents/tests/utils.py)
+from documents.tests.utils import GetConsumerMixin
+# assertIsFile, assertIsNotFile (paperless_testing/assertions.py)
+from paperless_testing.assertions import FileSystemAssertsMixin
+# self.dirs с временными папками (paperless_testing/dirs.py)
+from paperless_testing.dirs import DirectoriesMixin
+# PDF-образец, который DummyParser кладет как архив (paperless_testing/samples.py)
+from paperless_testing.samples import MULTI_PAGE_IMAGES_PDF
+# основной PDF-образец (paperless_testing/samples.py)
+from paperless_testing.samples import SIMPLE_DIGITAL_PDF
+
+
+class _BaseNewStyleParser:
+    """Minimal ParserProtocol implementation for use in consumer tests."""
+
+    name: str = "test-parser"
+    version: str = "0.1"
+    author: str = "test"
+    url: str = "test"
+
+    @classmethod
+    def supported_mime_types(cls) -> dict:
+        return {
+            "application/pdf": ".pdf",
+            "image/png": ".png",
+            "message/rfc822": ".eml",
+        }
+
+    @classmethod
+    def score(cls, mime_type: str, filename: str, path=None):
+        return 0 if mime_type in cls.supported_mime_types() else None
+
+    @property
+    def can_produce_archive(self) -> bool:
+        return True
+
+    @property
+    def requires_pdf_rendition(self) -> bool:
+        return False
+
+    def __init__(self) -> None:
+        self._tmpdir: Path | None = None
+        self._text: str | None = None
+        self._archive: Path | None = None
+        self._thumb: Path | None = None
+
+    def __enter__(self):
+        self._tmpdir = Path(
+            tempfile.mkdtemp(prefix="paperless-test-", dir=settings.SCRATCH_DIR),
+        )
+        _, thumb = tempfile.mkstemp(suffix=".webp", dir=self._tmpdir)
+        self._thumb = Path(thumb)
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        if self._tmpdir and self._tmpdir.exists():
+            shutil.rmtree(self._tmpdir, ignore_errors=True)
+
+    def configure(self, context) -> None:
+        """
+        Test parser doesn't do anything with context
+        """
+
+    def parse(self, document_path, mime_type, *, produce_archive: bool = True) -> None:
+        raise NotImplementedError
+
+    def get_text(self) -> str | None:
+        return self._text
+
+    def get_date(self):
+        return None
+
+    def get_archive_path(self):
+        return self._archive
+
+    def get_thumbnail(self, document_path, mime_type) -> Path:
+        return self._thumb
+
+    def get_page_count(self, document_path, mime_type):
+        return None
+
+    def extract_metadata(self, document_path, mime_type) -> list:
+        return []
+
+
+# Текст "The Text" и архив из MULTI_PAGE_IMAGES_PDF (архив consumer пока не берет)
+class DummyParser(_BaseNewStyleParser):
+    _ARCHIVE_SRC = MULTI_PAGE_IMAGES_PDF
+
+    def parse(self, document_path, mime_type, *, produce_archive: bool = True) -> None:
+        self._text = "The Text"
+        if produce_archive and self._tmpdir:
+            self._archive = self._tmpdir / "archive.pdf"
+            shutil.copy(self._ARCHIVE_SRC, self._archive)
+
+
+# parse() бросает ParseError
+class FaultyParser(_BaseNewStyleParser):
+    def parse(self, document_path, mime_type, *, produce_archive: bool = True) -> None:
+        raise ParseError("Does not compute.")
+
+
+# parse() бросает обычное исключение
+class FaultyGenericExceptionParser(_BaseNewStyleParser):
+    def parse(self, document_path, mime_type, *, produce_archive: bool = True) -> None:
+        raise Exception("Generic exception.")
+
+
+# Замена magic.from_file: MIME-тип по имени и расширению файла
+def fake_magic_from_file(file, *, mime=False):  # NOSONAR
+    if mime:
+        filepath = Path(file)
+        if filepath.name.startswith("invalid_pdf"):
+            return "application/octet-stream"
+        if filepath.name.startswith("valid_pdf"):
+            return "application/pdf"
+        if filepath.suffix == ".pdf":
+            return "application/pdf"
+        elif filepath.suffix == ".png":
+            return "image/png"
+        elif filepath.suffix == ".webp":
+            return "image/webp"
+        elif filepath.suffix == ".eml":
+            return "message/rfc822"
+        else:
+            return "unknown"
+    else:
+        return "A verbose string that describes the contents of the file"
+
+
+# Обработка через плагины; реестр подменен на DummyParser
+@mock.patch("documents.consumer.magic.from_file", fake_magic_from_file)
+class TestConsumer(
+    DirectoriesMixin,
+    FileSystemAssertsMixin,
+    GetConsumerMixin,
+    TestCase,
+):
+    # Первое и последнее сообщения прогресса
+    def _assert_first_last_send_progress(
+        self,
+        first_status=ProgressStatusOptions.STARTED,
+        last_status=ProgressStatusOptions.SUCCESS,
+        first_progress=0,
+        first_progress_max=100,
+        last_progress=100,
+        last_progress_max=100,
+    ) -> None:
+        self.assertGreaterEqual(len(self.status.payloads), 2)
+
+        payload = self.status.payloads[0]
+        self.assertEqual(payload["data"]["current_progress"], first_progress)
+        self.assertEqual(payload["data"]["max_progress"], first_progress_max)
+        self.assertEqual(payload["data"]["status"], first_status)
+
+        payload = self.status.payloads[-1]
+
+        self.assertEqual(payload["data"]["current_progress"], last_progress)
+        self.assertEqual(payload["data"]["max_progress"], last_progress_max)
+        self.assertEqual(payload["data"]["status"], last_status)
+
+    def setUp(self) -> None:
+        super().setUp()
+
+        patcher = mock.patch("documents.consumer.get_parser_registry")
+        mock_registry = patcher.start()
+        mock_registry.return_value.get_parser_for_file.return_value = DummyParser
+        self.addCleanup(patcher.stop)
+
+    # Копия SIMPLE_DIGITAL_PDF в scratch под именем sample.pdf
+    def get_test_file(self):
+        src = SIMPLE_DIGITAL_PDF
+        dst = self.dirs.scratch_dir / "sample.pdf"
+        shutil.copy(src, dst)
+        return dst
+
+    # Копия MULTI_PAGE_IMAGES_PDF - другой файл с другой суммой
+    def get_test_archive_file(self):
+        src = MULTI_PAGE_IMAGES_PDF
+        dst = self.dirs.scratch_dir / "sample_archive.pdf"
+        shutil.copy(src, dst)
+        return dst
+
+    # Файл ._sample.pdf от macOS удаляется вместе с оригиналом
+    @override_settings(FILENAME_FORMAT=None)
+    def testDeleteMacFiles(self) -> None:
+        # https://github.com/jonaswinkler/paperless-ng/discussions/1037
+
+        filename = self.get_test_file()
+        shadow_file = Path(self.dirs.scratch_dir) / "._sample.pdf"
+
+        shutil.copy(filename, shadow_file)
+
+        self.assertIsFile(shadow_file)
+
+        with self.get_consumer(filename) as consumer:
+            consumer.run()
+
+            document = Document.objects.first()
+            assert document is not None
+
+        self.assertIsNotNone(document)
+
+        self.assertIsFile(document.source_path)
+
+        self.assertIsNotFile(shadow_file)
+        self.assertIsNotFile(filename)
+
+    # Заголовок из переопределенного имени файла
+    def testOverrideFilename(self) -> None:
+        filename = self.get_test_file()
+        override_filename = "Statement for November.pdf"
+
+        with self.get_consumer(
+            filename,
+            DocumentMetadataOverrides(filename=override_filename),
+        ) as consumer:
+            consumer.run()
+
+            document = Document.objects.first()
+            assert document is not None
+
+        self.assertIsNotNone(document)
+
+        self.assertEqual(document.title, "Statement for November")
+
+        self._assert_first_last_send_progress()
+
+    # Нет файла - ошибка File not found
+    def testNotAFile(self) -> None:
+        with self.assertRaisesMessage(ConsumerError, "File not found"):
+            with self.get_consumer(Path("non-existing-file")) as consumer:
+                consumer.run()
+        self._assert_first_last_send_progress(last_status="FAILED")
+
+    # Дубликат без CONSUMER_DELETE_DUPLICATES все равно принимается
+    def testDuplicates1(self) -> None:
+        with self.get_consumer(self.get_test_file()) as consumer:
+            consumer.run()
+
+        with self.get_consumer(self.get_test_file()) as consumer:
+            consumer.run()
+
+        self.assertEqual(Document.objects.count(), 2)
+        self._assert_first_last_send_progress()
+
+    # Второй файл совпадает с архивом первого документа - тоже принимается
+    def testDuplicates2(self) -> None:
+        with self.get_consumer(self.get_test_file()) as consumer:
+            consumer.run()
+
+        with self.get_consumer(self.get_test_archive_file()) as consumer:
+            consumer.run()
+
+        self.assertEqual(Document.objects.count(), 2)
+        self._assert_first_last_send_progress()
+
+    # То же в обратном порядке - без ошибок
+    def testDuplicates3(self) -> None:
+        with self.get_consumer(self.get_test_archive_file()) as consumer:
+            consumer.run()
+        with self.get_consumer(self.get_test_file()) as consumer:
+            consumer.run()
+
+    # Дубликат документа из корзины принимается
+    def testDuplicateInTrash(self) -> None:
+        with self.get_consumer(self.get_test_file()) as consumer:
+            consumer.run()
+
+        Document.objects.all().delete()
+
+        with self.get_consumer(self.get_test_file()) as consumer:
+            consumer.run()
+
+        self.assertEqual(Document.objects.count(), 1)
+
+    # Нет парсера - Unsupported mime type
+    @mock.patch("documents.consumer.get_parser_registry")
+    def testNoParsers(self, m) -> None:
+        m.return_value.get_parser_for_file.return_value = None
+
+        with self.assertRaisesMessage(
+            ConsumerError,
+            "sample.pdf: Unsupported mime type application/pdf",
+        ):
+            with self.get_consumer(self.get_test_file()) as consumer:
+                consumer.run()
+
+        self._assert_first_last_send_progress(last_status="FAILED")
+
+    # ParseError парсера - ConsumerError
+    @mock.patch("documents.consumer.get_parser_registry")
+    def testFaultyParser(self, m) -> None:
+        m.return_value.get_parser_for_file.return_value = FaultyParser
+
+        with self.get_consumer(self.get_test_file()) as consumer:
+            with self.assertRaisesMessage(
+                ConsumerError,
+                "sample.pdf: Error occurred while consuming document sample.pdf: Does not compute.",
+            ):
+                consumer.run()
+
+        self._assert_first_last_send_progress(last_status="FAILED")
+
+    # Любое исключение парсера - ConsumerError
+    @mock.patch("documents.consumer.get_parser_registry")
+    def testGenericParserException(self, m) -> None:
+        m.return_value.get_parser_for_file.return_value = FaultyGenericExceptionParser
+
+        with self.get_consumer(self.get_test_file()) as consumer:
+            with self.assertRaisesMessage(
+                ConsumerError,
+                "sample.pdf: Unexpected error while consuming document sample.pdf: Generic exception.",
+            ):
+                consumer.run()
+
+        self._assert_first_last_send_progress(last_status="FAILED")
+
+    # Ошибка записи файла - откат транзакции, исходный файл на месте
+    @mock.patch("documents.consumer.ConsumerPlugin._write")
+    def testPostSaveError(self, m) -> None:
+        filename = self.get_test_file()
+        m.side_effect = OSError("NO.")
+
+        with self.get_consumer(self.get_test_file()) as consumer:
+            with self.assertRaisesMessage(
+                ConsumerError,
+                "sample.pdf: The following error occurred while storing document sample.pdf after parsing: NO.",
+            ):
+                consumer.run()
+
+        self._assert_first_last_send_progress(last_status="FAILED")
+
+        # file not deleted
+        self.assertIsFile(filename)
+
+        # Database empty
+        self.assertEqual(Document.objects.all().count(), 0)
+
+    # С CONSUMER_DELETE_DUPLICATES дубликат удаляется и не принимается
+    @override_settings(CONSUMER_DELETE_DUPLICATES=True)
+    def test_delete_duplicate(self) -> None:
+        dst = self.get_test_file()
+        self.assertIsFile(dst)
+
+        with self.get_consumer(dst) as consumer:
+            consumer.run()
+
+            document = Document.objects.first()
+            assert document is not None
+
+        self._assert_first_last_send_progress()
+
+        self.assertIsNotFile(dst)
+        self.assertIsNotNone(document)
+
+        dst = self.get_test_file()
+        self.assertIsFile(dst)
+
+        expected_message = (
+            f"{dst.name}: Not consuming {dst.name}: "
+            f"It is a duplicate of {document.title} (#{document.pk})"
+        )
+
+        with self.assertRaisesMessage(ConsumerError, expected_message):
+            with self.get_consumer(dst) as consumer:
+                consumer.run()
+
+        self.assertIsNotFile(dst)
+        self.assertEqual(Document.objects.count(), 1)
+        self._assert_first_last_send_progress(last_status=ProgressStatusOptions.FAILED)
+
+    # То же для документа в корзине, с пометкой в сообщении
+    @override_settings(CONSUMER_DELETE_DUPLICATES=True)
+    def test_delete_duplicate_in_trash(self) -> None:
+        dst = self.get_test_file()
+        with self.get_consumer(dst) as consumer:
+            consumer.run()
+
+        # Move the existing document to trash
+        document = Document.objects.first()
+        assert document is not None
+        document.delete()
+
+        dst = self.get_test_file()
+        self.assertIsFile(dst)
+
+        expected_message = (
+            f"{dst.name}: Not consuming {dst.name}: "
+            f"It is a duplicate of {document.title} (#{document.pk})"
+            f" Note: existing document is in the trash."
+        )
+
+        with self.assertRaisesMessage(ConsumerError, expected_message):
+            with self.get_consumer(dst) as consumer:
+                consumer.run()
+
+        self.assertIsNotFile(dst)
+        self.assertEqual(Document.global_objects.count(), 1)
+        self.assertEqual(Document.objects.count(), 0)
+
+    # Без настройки дубликат принимается
+    @override_settings(CONSUMER_DELETE_DUPLICATES=False)
+    def test_no_delete_duplicate(self) -> None:
+        dst = self.get_test_file()
+        self.assertIsFile(dst)
+
+        with self.get_consumer(dst) as consumer:
+            consumer.run()
+
+            document = Document.objects.first()
+            assert document is not None
+
+        self._assert_first_last_send_progress()
+
+        self.assertIsNotFile(dst)
+        self.assertIsNotNone(document)
+
+        dst = self.get_test_file()
+        self.assertIsFile(dst)
+
+        with self.get_consumer(dst) as consumer:
+            consumer.run()
+
+        self.assertIsNotFile(dst)
+        self.assertEqual(Document.objects.count(), 2)
+        self._assert_first_last_send_progress()
+
+
+# DocumentMetadataOverrides.update
+class TestMetadataOverrides(TestCase):
+    # skip_asn_if_exists переносится
+    def test_update_skip_asn_if_exists(self) -> None:
+        base = DocumentMetadataOverrides()
+        incoming = DocumentMetadataOverrides(skip_asn_if_exists=True)
+        base.update(incoming)
+        self.assertTrue(base.skip_asn_if_exists)
+
+    # remote_ocr переносится
+    def test_update_remote_ocr(self) -> None:
+        base = DocumentMetadataOverrides()
+        base.update(DocumentMetadataOverrides(remote_ocr=True))
+        self.assertTrue(base.remote_ocr)
+
+    def test_update_remote_ocr_is_not_unset(self) -> None:
+        """
+        A later workflow that says nothing must not undo an earlier one that
+        asked for remote OCR.
+        """
+        base = DocumentMetadataOverrides(remote_ocr=True)
+        base.update(DocumentMetadataOverrides())
+        self.assertTrue(base.remote_ocr)
+
+    # actor_id и version_label заменяются
+    def test_update_actor_and_version_label(self) -> None:
+        base = DocumentMetadataOverrides(
+            actor_id=1,
+            version_label="root",
+        )
+        incoming = DocumentMetadataOverrides(
+            actor_id=2,
+            version_label="v2",
+        )
+        base.update(incoming)
+        self.assertEqual(base.actor_id, 2)
+        self.assertEqual(base.version_label, "v2")
+# 2/3

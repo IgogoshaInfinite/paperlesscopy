@@ -2,8 +2,13 @@
 # 1/8
 # дата по умолчанию для created
 import datetime
+# пути к файлам документа
+from pathlib import Path  # 2/3
 # неизменяемые константы класса
 from typing import Final
+
+# ORIGINALS_DIR и THUMBNAIL_DIR
+from django.conf import settings  # 2/3
 
 # пользователь - владелец объекта
 from django.contrib.auth.models import User
@@ -17,6 +22,11 @@ from django.utils.translation import gettext_lazy as _
 from django.db.models import PositiveIntegerField
 # длина строки в базе для content_length
 from django.db.models.functions import Length
+# мягкое удаление: поля deleted_at, restored_at, transaction_id и менеджеры
+from django_softdelete.models import SoftDeleteModel  # 2/3
+
+# расширение файла по MIME-типу (documents/parsers.py)
+from documents.parsers import get_default_file_extension  # 2/3
 
 
 # Абстрактная модель с владельцем; от нее наследуются Document и будущие справочники
@@ -35,7 +45,7 @@ class ModelWithOwner(models.Model):
 
 
 # Документ: текст, файлы на диске и метаданные; админка в documents/admin.py
-class Document(ModelWithOwner):  # type: ignore[django-manager-missing]
+class Document(SoftDeleteModel, ModelWithOwner):  # type: ignore[django-manager-missing]  # 2/3
     MAX_STORED_FILENAME_LENGTH: Final[int] = 1024
 
     title = models.CharField(_("title"), max_length=128, blank=True, db_index=True)
@@ -125,4 +135,27 @@ class Document(ModelWithOwner):  # type: ignore[django-manager-missing]
         if self.title:
             res += f" {self.title}"
         return res
-# 1/8
+    # 1/8
+
+    # 2/3
+    # Путь к оригиналу в ORIGINALS_DIR
+    @property
+    def source_path(self) -> Path:
+        fname = str(self.filename) if self.filename else f"{self.pk:07}{self.file_type}"
+
+        return (settings.ORIGINALS_DIR / Path(fname)).resolve()
+
+    # Расширение по MIME-типу, например .pdf
+    @property
+    def file_type(self):
+        return get_default_file_extension(self.mime_type)
+
+    # Путь к миниатюре в THUMBNAIL_DIR
+    @property
+    def thumbnail_path(self) -> Path:
+        webp_file_name = f"{self.pk:07}.webp"
+
+        webp_file_path = settings.THUMBNAIL_DIR / Path(webp_file_name)
+
+        return webp_file_path.resolve()
+    # 2/3

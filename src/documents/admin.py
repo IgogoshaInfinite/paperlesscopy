@@ -17,6 +17,7 @@ class DocumentAdmin(admin.ModelAdmin):
         "filename",
         "checksum",
         "original_filename",
+        "deleted_at",  # 2/3
     )
 
     list_display_links = ("title",)
@@ -35,7 +36,17 @@ class DocumentAdmin(admin.ModelAdmin):
 
     # Исправление: метод created_ из оригинала убран - он нигде не используется и упал бы:
     # created теперь DateField, а у даты нет .date()
+    # 1/8
+
+    # 2/3
+    def get_queryset(self, request):  # pragma: no cover
+        """
+        Include trashed documents
+        """
+        return Document.global_objects.all()
+    # 2/3
 
 
+# 1/8
 admin.site.register(Document, DocumentAdmin)
 # 1/8

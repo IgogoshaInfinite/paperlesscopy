@@ -25,7 +25,13 @@ ARG RUNTIME_PACKAGES="\
   fonts-liberation \
   # 2/2
   # PostgreSQL
-  postgresql-client"
+  postgresql-client \
+  # 2/3
+  # Mime type detection
+  file \
+  libmagic1 \
+  media-types"
+# 2/3
 
 # Install basic runtime packages.
 # These change very infrequently

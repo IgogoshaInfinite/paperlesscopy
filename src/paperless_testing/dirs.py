@@ -17,6 +17,9 @@ from pathlib import Path
 # словарь с заданными ключами и типами
 from typing import TypedDict
 
+# автофикстура в DirectoriesMixin
+import pytest  # 2/3
+
 
 @dataclass(frozen=True, slots=True)
 class PaperlessDirs:
@@ -30,6 +33,7 @@ class PaperlessDirs:
     originals_dir: Path
     thumbnail_dir: Path
     archive_dir: Path
+    media_lock: Path  # 2/3
 
 
 class DirSettings(TypedDict):
@@ -43,6 +47,7 @@ class DirSettings(TypedDict):
     ARCHIVE_DIR: Path
     CONSUMPTION_DIR: Path
     STATIC_ROOT: Path
+    MEDIA_LOCK: Path  # 2/3
 
 
 def build_paperless_dirs(root: Path) -> PaperlessDirs:
@@ -60,6 +65,7 @@ def build_paperless_dirs(root: Path) -> PaperlessDirs:
         originals_dir=documents_dir / "originals",
         thumbnail_dir=documents_dir / "thumbnails",
         archive_dir=documents_dir / "archive",
+        media_lock=media_dir / "media.lock",  # 2/3
     )
 
     for directory in (
@@ -88,5 +94,22 @@ def dirs_settings(dirs: PaperlessDirs) -> DirSettings:
         ARCHIVE_DIR=dirs.archive_dir,
         CONSUMPTION_DIR=dirs.consumption_dir,
         STATIC_ROOT=dirs.static_dir,
+        MEDIA_LOCK=dirs.media_lock,  # 2/3
     )
 # 1/7
+
+
+# 2/3
+class DirectoriesMixin:
+    """Bridges the directory fixture to unittest TestCase subclasses and to
+    plain pytest test classes that want `self.dirs`.
+
+    Delete once no class depends on it.
+    """
+
+    dirs: PaperlessDirs
+
+    @pytest.fixture(autouse=True)
+    def _paperless_dirs(self, paperless_dirs: PaperlessDirs) -> None:
+        self.dirs = paperless_dirs
+# 2/3
