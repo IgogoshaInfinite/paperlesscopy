@@ -157,8 +157,19 @@ class ConsumableDocument:
         # Get the file type once at init
         # Note this function isn't called when the object is unpickled
         self.mime_type = magic.from_file(self.original_file, mime=True)
+# 2/3
 
 
+# 2/5
+class ConsumeFileDuplicateResult(TypedDict):
+    """Returned by consume_file when the file is rejected as a duplicate."""
+
+    duplicate_of: int
+    duplicate_in_trash: bool
+# 2/5
+
+
+# 2/3
 class ConsumeFileSuccessResult(TypedDict):
     """Returned by consume_file when the document is created successfully."""
 

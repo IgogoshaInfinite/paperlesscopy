@@ -1,5 +1,7 @@
 # файл 1/2
 # 1/2
+# настройка журнала из словаря LOGGING
+import logging.config  # 2/5
 # переменные окружения
 import os
 # системная папка временных файлов (SCRATCH_DIR)
@@ -67,6 +69,7 @@ MEDIA_LOCK = MEDIA_ROOT / "media.lock"
 # 2/3
 
 # 1/2
+LOGGING_DIR = get_path_from_env("PAPERLESS_LOGGING_DIR", DATA_DIR / "log")  # 2/5
 
 CONSUMPTION_DIR = get_path_from_env(
     "PAPERLESS_CONSUMPTION_DIR",
@@ -242,6 +245,61 @@ USE_I18N = True
 
 USE_TZ = True
 # 1/2
+
+# 2/5
+###############################################################################
+# Logging                                                                     #
+###############################################################################
+
+LOGGING_DIR.mkdir(parents=True, exist_ok=True)
+
+LOGROTATE_MAX_SIZE = get_int_from_env("PAPERLESS_LOGROTATE_MAX_SIZE", 1024 * 1024)
+LOGROTATE_MAX_BACKUPS = get_int_from_env("PAPERLESS_LOGROTATE_MAX_BACKUPS", 20)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "()": "paperless.logging.ConsumeTaskFormatter",
+        },
+        "simple": {
+            "format": "{levelname} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "level": "DEBUG" if DEBUG else "INFO",
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+        },
+        "file_paperless": {
+            "class": "concurrent_log_handler.ConcurrentRotatingFileHandler",
+            "formatter": "verbose",
+            "filename": LOGGING_DIR / "paperless.log",
+            "maxBytes": LOGROTATE_MAX_SIZE,
+            "backupCount": LOGROTATE_MAX_BACKUPS,
+        },
+        "file_celery": {
+            "class": "concurrent_log_handler.ConcurrentRotatingFileHandler",
+            "formatter": "verbose",
+            "filename": LOGGING_DIR / "celery.log",
+            "maxBytes": LOGROTATE_MAX_SIZE,
+            "backupCount": LOGROTATE_MAX_BACKUPS,
+        },
+    },
+    "root": {"handlers": ["console"]},
+    "loggers": {
+        "paperless": {"handlers": ["file_paperless"], "level": "DEBUG"},
+        "celery": {"handlers": ["file_celery"], "level": "DEBUG"},
+        "kombu": {"handlers": ["file_celery"], "level": "DEBUG"},
+    },
+}
+
+# Configure logging before calling any logger in settings.py so it will respect the log format, even if Django has not parsed the settings yet.
+logging.config.dictConfig(LOGGING)
+# 2/5
 
 # 1/5
 ###############################################################################

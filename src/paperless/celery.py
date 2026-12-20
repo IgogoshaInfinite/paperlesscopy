@@ -5,6 +5,8 @@ import os
 
 # приложение Celery
 from celery import Celery
+# сигнал запуска процесса worker
+from celery.signals import worker_process_init  # 2/5
 # регистрация своего сериализатора
 from kombu.serialization import register
 
@@ -42,3 +44,22 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 # Load task modules from all registered Django apps.
 app.autodiscover_tasks()
 # 1/5
+
+
+# 2/5
+@worker_process_init.connect
+def on_worker_process_init(**kwargs) -> None:  # pragma: no cover
+    """
+    Register built-in parsers eagerly in each Celery worker process.
+
+    This registers only the built-in parsers (no entrypoint discovery) so
+    that workers can begin consuming documents immediately.  Entrypoint
+    discovery for third-party parsers is deferred to the first call of
+    get_parser_registry() inside a task, keeping worker_process_init
+    well within its 4-second timeout budget.
+    """
+    # встроенные парсеры без поиска сторонних (paperless/parsers/registry.py)
+    from paperless.parsers.registry import init_builtin_parsers
+
+    init_builtin_parsers()
+# 2/5

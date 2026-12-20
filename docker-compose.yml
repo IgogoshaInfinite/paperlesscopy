@@ -42,6 +42,8 @@ services:
       - data:/usr/src/paperless/data  # 1/6
       - media:/usr/src/paperless/media  # 1/6
       - ./consume:/usr/src/paperless/consume  # 1/6
+      # Отличие от оригинала: в оригинале все процессы в одном контейнере, а здесь webserver и worker - разные, поэтому SCRATCH_DIR общий том
+      - scratch:/tmp/paperless  # 2/5
     # 1/1
     # 1/2
     env_file: docker-compose.env
@@ -69,6 +71,8 @@ services:
       - data:/usr/src/paperless/data  # 1/6
       - media:/usr/src/paperless/media  # 1/6
       - ./consume:/usr/src/paperless/consume  # 1/6
+      # Отличие от оригинала: в оригинале все процессы в одном контейнере, а здесь webserver и worker - разные, поэтому SCRATCH_DIR общий том
+      - scratch:/tmp/paperless  # 2/5
     env_file: docker-compose.env
     environment:
       PAPERLESS_REDIS: redis://broker:6379
@@ -87,4 +91,5 @@ volumes:
   media:  # 1/6
   pgdata:
   redisdata:
+  scratch:  # 2/5
 # 1/1
