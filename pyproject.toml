@@ -30,6 +30,7 @@ dependencies = [
   "python-dotenv~=1.2.1",  # 1/2
   "python-magic~=0.4.27",  # 2/3
   "redis[hiredis]~=6.4.0",  # 1/5
+  "watchfiles>=1.2",  # 2/6
 ]
 [project.optional-dependencies]
 postgres = [
@@ -91,6 +92,11 @@ addopts = [
   "junit_family=legacy",
 ]
 DJANGO_SETTINGS_MODULE = "paperless.settings"
+# 2/6
+markers = [
+  "management: Tests which cover management commands/functionality",
+]
+# 2/6
 minversion = "9.0"
 norecursedirs = [ "src/locale/", ".venv/", "src-ui/" ]
 pythonpath = [ "src" ]

@@ -85,6 +85,31 @@ services:
       broker:
         condition: service_healthy
   # 1/5
+  # 2/6
+  consumer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    # Отличие от оригинала: без --skip-checks, как у worker - в оригинале проверки один раз выполняет s6 init-system-checks, здесь его нет
+    command: python3 manage.py document_consumer
+    volumes:
+      - .:/usr/src/paperless
+      - data:/usr/src/paperless/data
+      - ./consume:/usr/src/paperless/consume
+    env_file: docker-compose.env
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_DEBUG: "true"
+      # Отличие от оригинала: опрос папки - Docker Desktop на Windows не передает в контейнер события файлов, созданных в Windows
+      PAPERLESS_CONSUMER_POLLING_INTERVAL: "5"
+    depends_on:
+      db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+  # 2/6
 # 1/1
 volumes:
   data:  # 1/6

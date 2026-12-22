@@ -23,8 +23,26 @@ def get_default_file_extension(mime_type: str) -> str:
 
     ext = mimetypes.guess_extension(mime_type)
     return ext if ext else ""
+# 2/3
 
 
+# 2/6
+# Все расширения типов, которые умеют парсеры; фильтр команды document_consumer
+def get_supported_file_extensions() -> set[str]:
+    extensions = set()
+    for parser_class in get_parser_registry().all_parsers():
+        for mime_type, ext in parser_class.supported_mime_types().items():
+            extensions.update(mimetypes.guess_all_extensions(mime_type))
+            # Python's stdlib might be behind, so also add what the parser
+            # says is the default extension
+            # This makes image/webp supported on Python < 3.11
+            extensions.add(ext)
+
+    return extensions
+# 2/6
+
+
+# 2/3
 # Ошибка разбора; парсеры бросают ее из parse(), consumer ловит (documents/consumer.py)
 class ParseError(Exception):
     pass

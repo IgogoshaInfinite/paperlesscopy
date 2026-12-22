@@ -24,8 +24,12 @@ from paperless.settings.custom import parse_hosting_settings
 from paperless.settings.custom import parse_redis_url  # 1/5
 # bool из переменной (settings/parsers.py)
 from paperless.settings.parsers import get_bool_from_env
+# float из переменной (settings/parsers.py)
+from paperless.settings.parsers import get_float_from_env  # 2/6
 # число из переменной (settings/parsers.py)
 from paperless.settings.parsers import get_int_from_env  # 1/5
+# JSON из переменной (settings/parsers.py)
+from paperless.settings.parsers import get_json_from_env  # 2/6
 # список из переменной (settings/parsers.py)
 from paperless.settings.parsers import get_list_from_env
 # путь из переменной (settings/parsers.py)
@@ -347,9 +351,33 @@ CELERY_ACCEPT_CONTENT = ["application/json", "application/x-signed-pickle"]
 ###############################################################################
 # Paperless Specific Settings                                                 #
 ###############################################################################
+# 2/2
+
+# 2/6
+CONSUMER_POLLING_INTERVAL = get_float_from_env("PAPERLESS_CONSUMER_POLLING_INTERVAL", 0)
+
+CONSUMER_STABILITY_DELAY = get_float_from_env("PAPERLESS_CONSUMER_STABILITY_DELAY", 5)
+# 2/6
 
 CONSUMER_DELETE_DUPLICATES = get_bool_from_env("PAPERLESS_CONSUMER_DELETE_DUPLICATES")  # 2/3
-# 2/2
+
+# 2/6
+CONSUMER_RECURSIVE = get_bool_from_env("PAPERLESS_CONSUMER_RECURSIVE")
+
+# Ignore regex patterns, matched against filename only
+CONSUMER_IGNORE_PATTERNS = get_json_from_env(
+    "PAPERLESS_CONSUMER_IGNORE_PATTERNS",
+    [],
+    list,
+)
+
+# Directories to always ignore.  These are matched by directory name, not full path
+CONSUMER_IGNORE_DIRS = get_json_from_env(
+    "PAPERLESS_CONSUMER_IGNORE_DIRS",
+    [],
+    list,
+)
+# 2/6
 
 # 2/4
 # Trigger a script after every successful document consumption?
