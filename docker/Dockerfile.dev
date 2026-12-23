@@ -2,11 +2,19 @@
 
 # файл 1/1
 # 1/1
-# Отличие от оригинала: образ для разработки на основе production Dockerfile оригинала, без s6-overlay, фронтенда и OCR
+# Отличие от оригинала: образ для разработки на основе production Dockerfile оригинала, без s6-overlay и фронтенда
 
 FROM ghcr.io/astral-sh/uv:0.13.5-python3.14-trixie-slim@sha256:d8e732839dfc4225a1ff698803b478b2223c05636c055d3add41ab9dbec0f315
 
 ARG DEBIAN_FRONTEND=noninteractive
+
+# 3.1/1
+# Buildx provided, must be defined to use though
+ARG TARGETARCH
+
+# Can be workflow provided, defaults set for manual building
+ARG JBIG2ENC_VERSION=0.30
+# 3.1/1
 
 # Set Python environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -24,14 +32,39 @@ ARG RUNTIME_PACKAGES="\
   # fonts for text file thumbnail generation
   fonts-liberation \
   # 2/2
+  # 3.1/1
+  ghostscript \
+  icc-profiles-free \
+  # 3.1/1
   # PostgreSQL
   postgresql-client \
+  # 3.1/1
+  # OCRmyPDF dependencies
+  tesseract-ocr \
+  tesseract-ocr-eng \
+  tesseract-ocr-deu \
+  tesseract-ocr-fra \
+  tesseract-ocr-ita \
+  tesseract-ocr-spa \
+  unpaper \
+  pngquant \
+  jbig2dec \
+  # lxml
+  libxml2 \
+  libxslt1.1 \
+  # itself
+  qpdf \
+  # 3.1/1
   # 2/3
   # Mime type detection
   file \
   libmagic1 \
-  media-types"
-# 2/3
+  media-types \
+  # 2/3
+  # 3.1/1
+  zlib1g \
+  poppler-utils"
+# 3.1/1
 
 # Install basic runtime packages.
 # These change very infrequently
@@ -40,6 +73,15 @@ RUN set -eux \
   && echo "Installing system packages" \
     && apt-get update \
     && apt-get install --yes --quiet --no-install-recommends ${RUNTIME_PACKAGES} \
+    # 3.1/1
+    && echo "Installing pre-built updates" \
+      && curl --fail --silent --no-progress-meter --show-error --location --remote-name-all \
+        https://github.com/paperless-ngx/builder/releases/download/jbig2enc-trixie-v${JBIG2ENC_VERSION}/jbig2enc_${JBIG2ENC_VERSION}-1_${TARGETARCH}.deb \
+      && echo "Installing jbig2enc" \
+        && dpkg --install ./jbig2enc_${JBIG2ENC_VERSION}-1_${TARGETARCH}.deb \
+      && echo "Cleaning up image layer" \
+        && rm --force --verbose *.deb \
+    # 3.1/1
     && rm --recursive --force --verbose /var/lib/apt/lists/*
 
 WORKDIR /usr/src/paperless/src/

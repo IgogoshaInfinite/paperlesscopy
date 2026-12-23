@@ -2,11 +2,15 @@
 # 1/7
 # подмена os.environ
 import os
+# настоящий shutil.which для подмены в test_binaries_fail_poppler
+import shutil  # 3.1/1
 # пути в настройках
 from pathlib import Path
 
 # параметризация, фикстуры, пропуск теста
 import pytest
+# уровень сообщения проверки (TestTesseractChecks)
+from django.core.checks import ERROR  # 3.1/1
 # тип результата проверки
 from django.core.checks import Warning
 # тип фикстуры settings (pytest-django)
@@ -15,6 +19,8 @@ from pytest_django.fixtures import Settings
 from pytest_mock import MockerFixture
 
 # тестируемые проверки (paperless/checks.py)
+from paperless.checks import binaries_check  # 3.1/1
+from paperless.checks import check_default_language_available  # 3.1/1
 from paperless.checks import check_deprecated_db_settings
 from paperless.checks import debug_mode_check
 from paperless.checks import paths_check
@@ -25,6 +31,42 @@ from paperless_testing.dirs import PaperlessDirs
 
 # Тесты проверок папок и DEBUG
 class TestChecks:
+    # 1/7
+    # 3.1/1
+    # Все бинарники на месте - предупреждений нет
+    def test_binaries(self) -> None:
+        assert binaries_check(None) == []
+
+    # Ни одного бинарника - по предупреждению на каждый
+    def test_binaries_fail(self, mocker: MockerFixture) -> None:
+        """
+        GIVEN:
+            - None of tesseract, ghostscript, pdftoppm or pdfinfo can be found
+        WHEN:
+            - The binaries check runs
+        THEN:
+            - One warning is raised per missing binary
+        """
+        mocker.patch("paperless.checks.shutil.which", return_value=None)
+        assert len(binaries_check(None)) == 4
+
+    # Нет одного бинарника poppler - одно предупреждение с его именем
+    @pytest.mark.parametrize("binary", ["pdftoppm", "pdfinfo"])
+    def test_binaries_fail_poppler(self, mocker: MockerFixture, binary: str) -> None:
+        real_which = shutil.which
+        mocker.patch(
+            "paperless.checks.shutil.which",
+            side_effect=lambda name: None if name == binary else real_which(name),
+        )
+
+        msgs = binaries_check(None)
+
+        assert len(msgs) == 1
+        assert binary in msgs[0].msg
+
+    # 3.1/1
+    # 1/7
+
     # Все папки на месте - ошибок нет
     @pytest.mark.usefixtures("paperless_dirs")
     def test_paths_check(self) -> None:
@@ -243,3 +285,97 @@ class TestDeprecatedDbSettings:
         assert len(result) == 1
         assert "PAPERLESS_DBSSLCERT" in result[0].msg
 # 1/7
+
+
+# 3.1/1
+# Тесты проверки языка OCR
+class TestTesseractChecks:
+    # Язык по умолчанию (eng) установлен - проверка проходит
+    def test_default_language(self) -> None:
+        check_default_language_available(None)
+
+    # Язык не задан - предупреждение
+    def test_no_language(self, settings: Settings) -> None:
+
+        settings.OCR_LANGUAGE = ""
+
+        msgs = check_default_language_available(None)
+
+        assert len(msgs) == 1
+        msg = msgs[0]
+
+        assert (
+            "No OCR language has been specified with PAPERLESS_OCR_LANGUAGE" in msg.msg
+        )
+
+    # Язык не установлен в tesseract - ошибка
+    def test_invalid_language(
+        self,
+        settings: Settings,
+        mocker: MockerFixture,
+    ) -> None:
+
+        settings.OCR_LANGUAGE = "ita"
+
+        tesser_lang_mock = mocker.patch("paperless.checks.get_tesseract_langs")
+        tesser_lang_mock.return_value = ["deu", "eng"]
+
+        msgs = check_default_language_available(None)
+
+        assert len(msgs) == 1
+        msg = msgs[0]
+
+        assert msg.level == ERROR
+        assert "The selected ocr language ita is not installed" in msg.msg
+
+    def test_multi_part_language(
+        self,
+        settings: Settings,
+        mocker: MockerFixture,
+    ) -> None:
+        """
+        GIVEN:
+            - An OCR language which is multi part (ie chi-sim)
+            - The language is correctly formatted
+        WHEN:
+            - Installed packages are checked
+        THEN:
+            - No errors are reported
+        """
+
+        settings.OCR_LANGUAGE = "chi_sim"
+
+        tesser_lang_mock = mocker.patch("paperless.checks.get_tesseract_langs")
+        tesser_lang_mock.return_value = ["chi_sim", "eng"]
+
+        msgs = check_default_language_available(None)
+
+        assert len(msgs) == 0
+
+    def test_multi_part_language_bad_format(
+        self,
+        settings: Settings,
+        mocker: MockerFixture,
+    ) -> None:
+        """
+        GIVEN:
+            - An OCR language which is multi part (ie chi-sim)
+            - The language is correctly NOT formatted
+        WHEN:
+            - Installed packages are checked
+        THEN:
+            - No errors are reported
+        """
+        settings.OCR_LANGUAGE = "chi-sim"
+
+        tesser_lang_mock = mocker.patch("paperless.checks.get_tesseract_langs")
+        tesser_lang_mock.return_value = ["chi_sim", "eng"]
+
+        msgs = check_default_language_available(None)
+
+        assert len(msgs) == 1
+        msg = msgs[0]
+
+        assert msg.level == ERROR
+        assert "The selected ocr language chi-sim is not installed" in msg.msg
+# 3.1/1

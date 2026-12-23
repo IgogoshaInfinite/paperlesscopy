@@ -379,6 +379,12 @@ CONSUMER_IGNORE_DIRS = get_json_from_env(
 )
 # 2/6
 
+# 3.1/1
+# The default language that tesseract will attempt to use when parsing
+# documents.  It should be a 3-letter language code consistent with ISO 639.
+OCR_LANGUAGE = os.getenv("PAPERLESS_OCR_LANGUAGE", "eng")
+# 3.1/1
+
 # 2/4
 # Trigger a script after every successful document consumption?
 PRE_CONSUME_SCRIPT = os.getenv("PAPERLESS_PRE_CONSUME_SCRIPT")

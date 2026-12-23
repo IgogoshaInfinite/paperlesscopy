@@ -2,8 +2,12 @@
 # 1/6
 # пути из переменных и id процесса для имени пробного файла
 import os
+# поиск бинарников в PATH (binaries_check, check_default_language_available)
+import shutil  # 3.1/1
 # права папки в тексте ошибки
 import stat
+# запуск tesseract --list-langs (get_tesseract_langs)
+import subprocess  # 3.1/1
 # пути к папкам
 from pathlib import Path
 # аргументы функций проверки
@@ -74,6 +78,30 @@ def paths_check(app_configs: Any, **kwargs: Any) -> list[Error]:
         + path_check("PAPERLESS_MEDIA_ROOT", settings.MEDIA_ROOT)
         + path_check("PAPERLESS_CONSUMPTION_DIR", settings.CONSUMPTION_DIR)
     )
+
+
+# 1/6
+# 3.1/1
+@register()
+def binaries_check(app_configs: Any, **kwargs: Any) -> list[Error]:
+    """
+    Paperless requires the existence of a few binaries, so we do some checks
+    for those here.
+    """
+
+    error = "Paperless can't find {}. Without it, consumption is impossible."
+    hint = "Either it's not in your ${PATH} or it's not installed."
+
+    binaries = ("tesseract", "gs", "pdftoppm", "pdfinfo")
+
+    check_messages = []
+    for binary in binaries:
+        if shutil.which(binary) is None:
+            check_messages.append(Warning(error.format(binary), hint))
+
+    return check_messages
+# 3.1/1
+# 1/6
 
 
 # Предупреждение при включенном DEBUG
@@ -158,3 +186,52 @@ def check_deprecated_db_settings(
 
     return warnings
 # 1/6
+
+
+# 3.1/1
+# Языки, установленные в tesseract; вызывается из check_default_language_available
+def get_tesseract_langs():
+    proc = subprocess.run(
+        [shutil.which("tesseract"), "--list-langs"],
+        capture_output=True,
+    )
+
+    # Decode bytes to string, split on newlines, trim out the header
+    proc_lines = proc.stdout.decode("utf8", errors="ignore").strip().split("\n")[1:]
+
+    return [x.strip() for x in proc_lines]
+
+
+# Язык OCR задан и установлен в tesseract
+@register()
+def check_default_language_available(app_configs: Any, **kwargs: Any) -> list[Error]:
+    errs = []
+
+    if not settings.OCR_LANGUAGE:
+        errs.append(
+            Warning(
+                "No OCR language has been specified with PAPERLESS_OCR_LANGUAGE. "
+                "This means that tesseract will fallback to english.",
+            ),
+        )
+        return errs
+
+    # binaries_check in paperless will check and report if this doesn't exist
+    # So skip trying to do anything here and let that handle missing binaries
+    if shutil.which("tesseract") is not None:
+        installed_langs = get_tesseract_langs()
+
+        specified_langs = [x.strip() for x in settings.OCR_LANGUAGE.split("+")]
+
+        for lang in specified_langs:
+            if lang not in installed_langs:
+                errs.append(
+                    Error(
+                        f"The selected ocr language {lang} is "
+                        f"not installed. Paperless cannot OCR your documents "
+                        f"without it. Please fix PAPERLESS_OCR_LANGUAGE.",
+                    ),
+                )
+
+    return errs
+# 3.1/1
