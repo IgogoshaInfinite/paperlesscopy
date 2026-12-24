@@ -16,6 +16,9 @@ from typing import TYPE_CHECKING
 # фикстуры
 import pytest
 
+# пути к общим образцам (paperless_testing/samples.py)
+from paperless_testing import samples  # 3.1/2
+
 if TYPE_CHECKING:
     # тип фикстуры-генератора
     from collections.abc import Generator
@@ -45,3 +48,17 @@ def paperless_dirs(
 
     yield dirs
 # 1/7
+
+
+# 3.1/2
+@pytest.fixture(scope="session")
+def simple_digital_pdf_file() -> Path:
+    """One-page PDF with a text layer."""
+    return samples.SIMPLE_DIGITAL_PDF
+
+
+@pytest.fixture(scope="session")
+def multi_page_images_pdf_file() -> Path:
+    """Multi-page PDF of scanned images, no text layer."""
+    return samples.MULTI_PAGE_IMAGES_PDF
+# 3.1/2

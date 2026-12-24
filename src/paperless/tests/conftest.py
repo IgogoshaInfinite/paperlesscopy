@@ -44,8 +44,29 @@ def parser_samples_dir() -> Path:
     """
     return (Path(__file__).parent / "samples").resolve()
 # 2/2
+# 2/1
 
 
+# 3.1/2
+@pytest.fixture(scope="session")
+def tagged_no_text_pdf_file(parser_samples_dir: Path) -> Path:
+    """Path to a tagged PDF whose only "text" is pdftotext layout padding.
+
+    Reproduces GH #13387: ``/MarkInfo /Marked true`` is set, but the only
+    extractable content is a form-feed byte, not real text. Lives here
+    rather than in parsers/conftest.py so both parser tests and
+    paperless/tests/test_parser_utils.py can use it.
+
+    Returns
+    -------
+    Path
+        Absolute path to ``tesseract/tagged-but-no-text.pdf``.
+    """
+    return parser_samples_dir / "tesseract" / "tagged-but-no-text.pdf"
+# 3.1/2
+
+
+# 2/1
 @pytest.fixture(autouse=True)
 def clean_registry() -> Generator[None, None, None]:
     """Reset the parser registry before and after every test.
