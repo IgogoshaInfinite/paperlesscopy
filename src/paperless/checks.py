@@ -127,6 +127,43 @@ def settings_values_check(app_configs: Any, **kwargs: Any) -> list[Error | Warni
     Validates at least some of the user provided settings
     """
 
+# 1/6
+# 3.1/3
+    def _ocrmypdf_settings_check():
+        """
+        Validates some of the arguments which will be provided to ocrmypdf
+        against the valid options.  Use "ocrmypdf --help" to see the valid
+        inputs
+        """
+        msgs = []
+        if settings.OCR_OUTPUT_TYPE not in {
+            "pdfa",
+            "pdf",
+            "pdfa-1",
+            "pdfa-2",
+            "pdfa-3",
+        }:
+            msgs.append(
+                Error(f'OCR output type "{settings.OCR_OUTPUT_TYPE}" is not valid'),
+            )
+
+        if settings.OCR_MODE not in {"auto", "force", "redo", "off"}:
+            msgs.append(Error(f'OCR output mode "{settings.OCR_MODE}" is not valid'))
+
+        if settings.ARCHIVE_FILE_GENERATION not in {"auto", "always", "never"}:
+            msgs.append(
+                Error(
+                    "PAPERLESS_ARCHIVE_FILE_GENERATION setting "
+                    f'"{settings.ARCHIVE_FILE_GENERATION}" is not valid',
+                ),
+            )
+
+        if settings.OCR_CLEAN not in {"clean", "clean-final", "none"}:
+            msgs.append(Error(f'OCR clean mode "{settings.OCR_CLEAN}" is not valid'))
+        return msgs
+# 3.1/3
+# 1/6
+
     def _timezone_validate():
         """
         Validates the user provided timezone is a valid timezone
@@ -142,7 +179,8 @@ def settings_values_check(app_configs: Any, **kwargs: Any) -> list[Error | Warni
         return msgs
 
     return (
-        _timezone_validate()
+        _ocrmypdf_settings_check()  # 3.1/3
+        + _timezone_validate()  # 3.1/3
     )
 
 
@@ -186,6 +224,43 @@ def check_deprecated_db_settings(
 
     return warnings
 # 1/6
+
+
+# 3.1/3
+@register()
+def check_deprecated_v2_ocr_env_vars(
+    app_configs: object,
+    **kwargs: object,
+) -> list[Warning]:
+    """Warn when deprecated v2 OCR environment variables are set.
+
+    Users upgrading from v2 may still have these in their environment or
+    config files, where they are now silently ignored.
+    """
+    warnings: list[Warning] = []
+
+    if os.environ.get("PAPERLESS_OCR_SKIP_ARCHIVE_FILE"):
+        warnings.append(
+            Warning(
+                "PAPERLESS_OCR_SKIP_ARCHIVE_FILE is set but has no effect. "
+                "Use PAPERLESS_ARCHIVE_FILE_GENERATION=never/always/auto instead.",
+                id="paperless.W002",
+            ),
+        )
+
+    ocr_mode = os.environ.get("PAPERLESS_OCR_MODE", "")
+    if ocr_mode in {"skip", "skip_noarchive"}:
+        warnings.append(
+            Warning(
+                f"PAPERLESS_OCR_MODE={ocr_mode!r} is not a valid value. "
+                f"Use PAPERLESS_OCR_MODE=auto (and PAPERLESS_ARCHIVE_FILE_GENERATION=never "
+                f"if you used skip_noarchive) instead.",
+                id="paperless.W003",
+            ),
+        )
+
+    return warnings
+# 3.1/3
 
 
 # 3.1/1

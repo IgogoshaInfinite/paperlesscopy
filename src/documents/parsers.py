@@ -42,6 +42,19 @@ def get_default_file_extension(mime_type: str) -> str:
 # 2/3
 
 
+# 3.1/3
+def is_file_ext_supported(ext: str) -> bool:
+    """
+    Returns True if the file extension is supported, False otherwise
+    TODO: Investigate why this really exists, why not use mimetype
+    """
+    if ext:
+        return ext.lower() in get_supported_file_extensions()
+    else:
+        return False
+# 3.1/3
+
+
 # 2/6
 # Все расширения типов, которые умеют парсеры; фильтр команды document_consumer
 def get_supported_file_extensions() -> set[str]:

@@ -128,8 +128,73 @@ class TestSettingsChecksAgainstDefaults:
         """
         msgs = settings_values_check(None)
         assert len(msgs) == 0
+# 1/7
 
 
+# 3.1/3
+# Неверное значение настройки OCR - ровно одна ошибка
+class TestOcrSettingsChecks:
+    @pytest.mark.parametrize(
+        ("setting", "value", "expected_msg"),
+        [
+            pytest.param(
+                "OCR_OUTPUT_TYPE",
+                "notapdf",
+                'OCR output type "notapdf"',
+                id="invalid-output-type",
+            ),
+            pytest.param(
+                "OCR_MODE",
+                "makeitso",
+                'OCR output mode "makeitso"',
+                id="invalid-mode",
+            ),
+            pytest.param(
+                "OCR_MODE",
+                "skip_noarchive",
+                'OCR output mode "skip_noarchive"',
+                id="deprecated-mode-now-invalid",
+            ),
+            pytest.param(
+                "ARCHIVE_FILE_GENERATION",
+                "invalid",
+                'PAPERLESS_ARCHIVE_FILE_GENERATION setting "invalid"',
+                id="invalid-skip-archive-file",
+            ),
+            pytest.param(
+                "OCR_CLEAN",
+                "cleanme",
+                'OCR clean mode "cleanme"',
+                id="invalid-clean",
+            ),
+        ],
+    )
+    def test_invalid_setting_produces_one_error(
+        self,
+        settings: Settings,
+        setting: str,
+        value: str,
+        expected_msg: str,
+    ) -> None:
+        """
+        GIVEN:
+            - Default settings
+            - One OCR setting is set to an invalid value
+        WHEN:
+            - Settings are validated
+        THEN:
+            - Exactly one system check error is reported containing the expected message
+        """
+        setattr(settings, setting, value)
+
+        msgs = settings_values_check(None)
+
+        assert len(msgs) == 1
+        assert expected_msg in msgs[0].msg
+# 3.1/3
+
+
+# 1/7
 # Тесты проверки часового пояса
 class TestTimezoneSettingsChecks:
     def test_invalid_timezone(self, settings: Settings) -> None:

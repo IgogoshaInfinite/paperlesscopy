@@ -206,12 +206,17 @@ class ParserRegistry:
         that log output is predictable; scoring determines which parser wins
         at runtime regardless of registration order.
         """
+        # 3.1/3
+        # парсер OCR (paperless/parsers/tesseract.py)
+        from paperless.parsers.tesseract import RasterisedDocumentParser
+        # 3.1/3
         # 2/2
         # текстовый парсер (paperless/parsers/text.py)
         from paperless.parsers.text import TextDocumentParser
 
         self.register_builtin(TextDocumentParser)
         # 2/2
+        self.register_builtin(RasterisedDocumentParser)  # 3.1/3
 
     # ------------------------------------------------------------------
     # Discovery

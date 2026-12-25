@@ -26,12 +26,16 @@ from documents.parsers import get_default_file_extension
 from documents.parsers import get_default_thumbnail  # 3.1/2
 # поддерживаемые расширения (documents/parsers.py)
 from documents.parsers import get_supported_file_extensions
+# проверка расширения (documents/parsers.py)
+from documents.parsers import is_file_ext_supported  # 3.1/3
 # миниатюра PDF (documents/parsers.py)
 from documents.parsers import make_thumbnail_from_pdf  # 3.1/2
 # рендер первой страницы через pdftoppm (documents/parsers.py)
 from documents.parsers import rasterize_pdf_page_to_png  # 3.1/2
 # реестр парсеров (paperless/parsers/registry.py)
 from paperless.parsers.registry import get_parser_registry
+# ожидаемый парсер OCR (paperless/parsers/tesseract.py)
+from paperless.parsers.tesseract import RasterisedDocumentParser  # 3.1/3
 # ожидаемый парсер (paperless/parsers/text.py)
 from paperless.parsers.text import TextDocumentParser
 
@@ -39,6 +43,36 @@ from paperless.parsers.text import TextDocumentParser
 # Какой парсер и расширение выбираются по MIME-типу
 @pytest.mark.django_db
 class TestParserAvailability:
+    # 2/6
+    # 3.1/3
+    @pytest.mark.parametrize(
+        ("mime_type", "ext"),
+        [
+            pytest.param("application/pdf", ".pdf", id="pdf"),
+            pytest.param("image/png", ".png", id="png"),
+            pytest.param("image/jpeg", ".jpg", id="jpeg"),
+            pytest.param("image/tiff", ".tif", id="tiff"),
+            pytest.param("image/webp", ".webp", id="webp"),
+        ],
+    )
+    def test_tesseract_parser(self, mime_type: str, ext: str) -> None:
+        """
+        GIVEN:
+            - Various mime types
+        WHEN:
+            - The parser class is instantiated
+        THEN:
+            - The Tesseract based parser is returned
+        """
+        assert ext in get_supported_file_extensions()
+        assert get_default_file_extension(mime_type) == ext
+        assert isinstance(
+            get_parser_registry().get_parser_for_file(mime_type, "")(),
+            RasterisedDocumentParser,
+        )
+    # 3.1/3
+    # 2/6
+
     @pytest.mark.parametrize(
         ("mime_type", "ext"),
         [
@@ -74,6 +108,14 @@ class TestParserAvailability:
         # Test invalid mimetype returns no extension
         assert get_default_file_extension("aasdasd/dgfgf") == ""
 # 2/6
+
+    # 3.1/3
+    # Поддерживается .pdf, не поддерживается мусор и пустая строка
+    def test_file_extension_support(self) -> None:
+        assert is_file_ext_supported(".pdf")
+        assert not is_file_ext_supported(".hsdfh")
+        assert not is_file_ext_supported("")
+    # 3.1/3
 
 
 # 3.1/2

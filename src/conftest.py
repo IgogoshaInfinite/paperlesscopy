@@ -55,8 +55,24 @@ def paperless_dirs(
 def simple_digital_pdf_file() -> Path:
     """One-page PDF with a text layer."""
     return samples.SIMPLE_DIGITAL_PDF
+# 3.1/2
 
 
+# 3.1/3
+@pytest.fixture(scope="session")
+def multi_page_digital_pdf_file() -> Path:
+    """Three-page PDF with a text layer."""
+    return samples.MULTI_PAGE_DIGITAL_PDF
+
+
+@pytest.fixture(scope="session")
+def with_form_pdf_file() -> Path:
+    """PDF containing a fillable form."""
+    return samples.WITH_FORM_PDF
+# 3.1/3
+
+
+# 3.1/2
 @pytest.fixture(scope="session")
 def multi_page_images_pdf_file() -> Path:
     """Multi-page PDF of scanned images, no text layer."""

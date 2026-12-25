@@ -14,6 +14,15 @@ from pathlib import Path
 from subprocess import CompletedProcess  # 2/4
 # запуск процесса
 from subprocess import run  # 2/4
+# аргументы сохранения картинки (remove_alpha_channel)
+from typing import Any  # 3.1/3
+
+# MAX_IMAGE_PIXELS (maybe_override_pixel_limit)
+from django.conf import settings  # 3.1/3
+# чтение и запись картинок
+from PIL import Image  # 3.1/3
+# кадры многостраничного TIFF
+from PIL import ImageSequence  # 3.1/3
 
 
 # Оба пути в абсолютные Path
@@ -66,8 +75,50 @@ def copy_file_with_basic_stats(
         shutil.copyfile(source, dest)
 
     copy_basic_file_stats(source, dest)
+# 2/3
 
 
+# 3.1/3
+def maybe_override_pixel_limit() -> None:
+    """
+    Maybe overrides the PIL limit on pixel count, if configured to allow it
+    """
+    limit: float | int | None = settings.MAX_IMAGE_PIXELS
+    if limit is not None and limit >= 0:
+        pixel_count = limit
+        if pixel_count == 0:
+            pixel_count = None
+        Image.MAX_IMAGE_PIXELS = pixel_count
+
+
+def remove_alpha_channel(source: Path, dest: Path) -> Path:
+    """
+    Writes a copy of the image with its alpha channel dropped, keeping the
+    format, every frame, the DPI and any ICC profile.
+
+    The channel is dropped, not composited, so transparent pixels keep their
+    underlying color. Returns dest.
+    """
+    with Image.open(source) as im:
+        image_format = im.format
+        opaque_mode = "L" if im.mode == "LA" else "RGB"
+        frames = [frame.convert(opaque_mode) for frame in ImageSequence.Iterator(im)]
+        save_kwargs: dict[str, Any] = {}
+        if "dpi" in im.info:
+            save_kwargs["dpi"] = im.info["dpi"]
+        if "icc_profile" in im.info:
+            save_kwargs["icc_profile"] = im.info["icc_profile"]
+        if image_format == "WEBP":
+            save_kwargs["lossless"] = True
+        if len(frames) > 1:
+            save_kwargs["save_all"] = True
+            save_kwargs["append_images"] = frames[1:]
+    frames[0].save(dest, format=image_format, **save_kwargs)
+    return dest
+# 3.1/3
+
+
+# 2/3
 # 2/4
 def run_subprocess(
     arguments: list[str],

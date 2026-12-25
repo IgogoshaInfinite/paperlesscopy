@@ -2,6 +2,8 @@
 # 2/3
 # копирование образцов
 import shutil
+# права на запуск тестовых скриптов (PreConsumeTestCase)
+import stat  # 3.1/3
 # временная папка фиктивного парсера
 import tempfile
 # пути к файлам
@@ -453,8 +455,138 @@ class TestConsumer(
         self.assertIsNotFile(dst)
         self.assertEqual(Document.objects.count(), 2)
         self._assert_first_last_send_progress()
+# 2/3
 
 
+# 3.1/3
+# Pre-consume script с настоящим парсером на 0000005.pdf (documents/tests/samples)
+class PreConsumeTestCase(DirectoriesMixin, GetConsumerMixin, TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        src = (
+            Path(__file__).parent
+            / "samples"
+            / "documents"
+            / "originals"
+            / "0000005.pdf"
+        )
+        self.test_file = self.dirs.scratch_dir / "sample.pdf"
+        shutil.copy(src, self.test_file)
+
+    @mock.patch("documents.consumer.run_subprocess")
+    @override_settings(PRE_CONSUME_SCRIPT=None)
+    def test_no_pre_consume_script(self, m) -> None:
+        with self.get_consumer(self.test_file) as c:
+            c.run()
+            # Verify no pre-consume script subprocess was invoked
+            # (run_subprocess may still be called by pdf_born_digital_text via pdftotext)
+            script_calls = [
+                call
+                for call in m.call_args_list
+                if call.args and call.args[0] and call.args[0][0] not in ("pdftotext",)
+            ]
+            self.assertEqual(script_calls, [])
+
+    @mock.patch("documents.consumer.run_subprocess")
+    @override_settings(PRE_CONSUME_SCRIPT="does-not-exist")
+    def test_pre_consume_script_not_found(self, m) -> None:
+        with self.get_consumer(self.test_file) as c:
+            self.assertRaises(ConsumerError, c.run)
+            m.assert_not_called()
+
+    @mock.patch("documents.consumer.run_subprocess")
+    def test_pre_consume_script(self, m) -> None:
+        with tempfile.NamedTemporaryFile() as script:
+            with override_settings(PRE_CONSUME_SCRIPT=script.name):
+                with self.get_consumer(self.test_file) as c:
+                    c.run()
+
+                    self.assertTrue(m.called)
+
+                    # Find the call that invoked the pre-consume script
+                    # (run_subprocess may also be called by pdf_born_digital_text via pdftotext)
+                    script_call = next(
+                        call
+                        for call in m.call_args_list
+                        if call.args and call.args[0] and call.args[0][0] == script.name
+                    )
+                    args, _ = script_call
+
+                    command = args[0]
+                    environment = args[1]
+
+                    self.assertEqual(command[0], script.name)
+                    self.assertEqual(len(command), 1)
+
+                    subset = {
+                        "DOCUMENT_SOURCE_PATH": str(c.input_doc.original_file),
+                        "DOCUMENT_WORKING_PATH": str(c.working_copy),
+                        "TASK_ID": c.task_id,
+                    }
+                    self.assertDictEqual(environment, {**environment, **subset})
+
+    def test_script_with_output(self) -> None:
+        """
+        GIVEN:
+            - A script which outputs to stdout and stderr
+        WHEN:
+            - The script is executed as a consume script
+        THEN:
+            - The script's outputs are logged
+        """
+        with tempfile.NamedTemporaryFile(mode="w") as script:
+            # Write up a little script
+            with script.file as outfile:
+                outfile.write("#!/usr/bin/env bash\n")
+                outfile.write("echo This message goes to stdout\n")
+                outfile.write("echo This message goes to stderr >&2")
+
+            # Make the file executable
+            st = Path(script.name).stat()
+            Path(script.name).chmod(st.st_mode | stat.S_IEXEC)
+
+            with override_settings(PRE_CONSUME_SCRIPT=script.name):
+                with self.assertLogs("paperless.consumer", level="INFO") as cm:
+                    with self.get_consumer(self.test_file) as c:
+                        c.run()
+                    self.assertIn(
+                        "INFO:paperless.consumer:This message goes to stdout",
+                        cm.output,
+                    )
+                    self.assertIn(
+                        "WARNING:paperless.consumer:This message goes to stderr",
+                        cm.output,
+                    )
+
+    def test_script_exit_non_zero(self) -> None:
+        """
+        GIVEN:
+            - A script which exits with a non-zero exit code
+        WHEN:
+            - The script is executed as a pre-consume script
+        THEN:
+            - A ConsumerError is raised
+        """
+        with tempfile.NamedTemporaryFile(mode="w") as script:
+            # Write up a little script
+            with script.file as outfile:
+                outfile.write("#!/usr/bin/env bash\n")
+                outfile.write("exit 100\n")
+
+            # Make the file executable
+            st = Path(script.name).stat()
+            Path(script.name).chmod(st.st_mode | stat.S_IEXEC)
+
+            with override_settings(PRE_CONSUME_SCRIPT=script.name):
+                with self.get_consumer(self.test_file) as c:
+                    self.assertRaises(
+                        ConsumerError,
+                        c.run,
+                    )
+# 3.1/3
+
+
+# 2/3
 # DocumentMetadataOverrides.update
 class TestMetadataOverrides(TestCase):
     # skip_asn_if_exists переносится

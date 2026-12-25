@@ -2,6 +2,10 @@
 # 1/2
 # настройка журнала из словаря LOGGING
 import logging.config  # 2/5
+# деление ядер на воркеры (default_threads_per_worker)
+import math  # 3.1/3
+# число ядер (default_threads_per_worker)
+import multiprocessing  # 3.1/3
 # переменные окружения
 import os
 # системная папка временных файлов (SCRATCH_DIR)
@@ -24,6 +28,8 @@ from paperless.settings.custom import parse_hosting_settings
 from paperless.settings.custom import parse_redis_url  # 1/5
 # bool из переменной (settings/parsers.py)
 from paperless.settings.parsers import get_bool_from_env
+# значение из списка допустимых (settings/parsers.py)
+from paperless.settings.parsers import get_choice_from_env  # 3.1/3
 # float из переменной (settings/parsers.py)
 from paperless.settings.parsers import get_float_from_env  # 2/6
 # число из переменной (settings/parsers.py)
@@ -296,6 +302,7 @@ LOGGING = {
     "root": {"handlers": ["console"]},
     "loggers": {
         "paperless": {"handlers": ["file_paperless"], "level": "DEBUG"},
+        "ocrmypdf": {"handlers": ["file_paperless"], "level": "INFO"},  # 3.1/3
         "celery": {"handlers": ["file_celery"], "level": "DEBUG"},
         "kombu": {"handlers": ["file_celery"], "level": "DEBUG"},
     },
@@ -347,6 +354,22 @@ CELERY_TASK_SERIALIZER = "signed-pickle"
 CELERY_ACCEPT_CONTENT = ["application/json", "application/x-signed-pickle"]
 # 1/5
 
+# 3.1/3
+def default_threads_per_worker(task_workers) -> int:
+    # always leave one core open
+    available_cores = max(multiprocessing.cpu_count(), 1)
+    try:
+        return max(math.floor(available_cores / task_workers), 1)
+    except NotImplementedError:
+        return 1
+
+
+THREADS_PER_WORKER = get_int_from_env(
+    "PAPERLESS_THREADS_PER_WORKER",
+    default_threads_per_worker(CELERY_WORKER_CONCURRENCY),
+)
+# 3.1/3
+
 # 2/2
 ###############################################################################
 # Paperless Specific Settings                                                 #
@@ -379,11 +402,66 @@ CONSUMER_IGNORE_DIRS = get_json_from_env(
 )
 # 2/6
 
+# 3.1/3
+OCR_PAGES = get_int_from_env("PAPERLESS_OCR_PAGES")
+# 3.1/3
+
 # 3.1/1
 # The default language that tesseract will attempt to use when parsing
 # documents.  It should be a 3-letter language code consistent with ISO 639.
 OCR_LANGUAGE = os.getenv("PAPERLESS_OCR_LANGUAGE", "eng")
 # 3.1/1
+
+# 3.1/3
+# OCRmyPDF --output-type options are available.
+OCR_OUTPUT_TYPE = os.getenv("PAPERLESS_OCR_OUTPUT_TYPE", "pdfa")
+
+if os.environ.get("PAPERLESS_OCR_MODE", "") in (
+    "skip",
+    "skip_noarchive",
+):  # pragma: no cover
+    OCR_MODE = "auto"
+else:
+    OCR_MODE = get_choice_from_env(
+        "PAPERLESS_OCR_MODE",
+        {"auto", "force", "redo", "off"},
+        default="auto",
+    )
+
+ARCHIVE_FILE_GENERATION = get_choice_from_env(
+    "PAPERLESS_ARCHIVE_FILE_GENERATION",
+    {"auto", "always", "never"},
+    default="auto",
+)
+
+OCR_IMAGE_DPI = get_int_from_env("PAPERLESS_OCR_IMAGE_DPI")
+
+OCR_CLEAN = os.getenv("PAPERLESS_OCR_CLEAN", "clean")
+
+OCR_DESKEW: Final[bool] = get_bool_from_env("PAPERLESS_OCR_DESKEW", "true")
+
+OCR_ROTATE_PAGES: Final[bool] = get_bool_from_env("PAPERLESS_OCR_ROTATE_PAGES", "true")
+
+OCR_ROTATE_PAGES_THRESHOLD: Final[float] = get_float_from_env(
+    "PAPERLESS_OCR_ROTATE_PAGES_THRESHOLD",
+    12.0,
+)
+
+OCR_MAX_IMAGE_PIXELS: Final[int | None] = get_int_from_env(
+    "PAPERLESS_OCR_MAX_IMAGE_PIXELS",
+)
+
+OCR_COLOR_CONVERSION_STRATEGY = os.getenv(
+    "PAPERLESS_OCR_COLOR_CONVERSION_STRATEGY",
+    "RGB",
+)
+
+OCR_USER_ARGS = os.getenv("PAPERLESS_OCR_USER_ARGS")
+
+MAX_IMAGE_PIXELS: Final[int | None] = get_int_from_env(
+    "PAPERLESS_MAX_IMAGE_PIXELS",
+)
+# 3.1/3
 
 # 2/4
 # Trigger a script after every successful document consumption?
