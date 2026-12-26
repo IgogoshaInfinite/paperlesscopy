@@ -402,6 +402,8 @@ CONSUMER_IGNORE_DIRS = get_json_from_env(
 )
 # 2/6
 
+CONSUMER_PDF_RECOVERABLE_MIME_TYPES = ("application/octet-stream",)  # 3.1/5
+
 # 3.1/3
 OCR_PAGES = get_int_from_env("PAPERLESS_OCR_PAGES")
 # 3.1/3

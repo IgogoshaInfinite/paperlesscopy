@@ -455,6 +455,32 @@ class TestConsumer(
         self.assertIsNotFile(dst)
         self.assertEqual(Document.objects.count(), 2)
         self._assert_first_last_send_progress()
+
+    # 3.1/5
+    # PDF с MIME application/octet-stream: перед выбором парсера вызван qpdf --replace-input
+    @mock.patch("documents.consumer.get_parser_registry")
+    @mock.patch("documents.consumer.run_subprocess")
+    def test_try_to_clean_invalid_pdf(self, m, mock_registry) -> None:
+        mock_registry.return_value.get_parser_for_file.return_value = None
+        shutil.copy(
+            Path(__file__).parent / "samples" / "invalid_pdf.pdf",
+            settings.CONSUMPTION_DIR / "invalid_pdf.pdf",
+        )
+        with self.get_consumer(
+            settings.CONSUMPTION_DIR / "invalid_pdf.pdf",
+        ) as consumer:
+            # fails because no qpdf
+            self.assertRaises(ConsumerError, consumer.run)
+
+            m.assert_called_once()
+
+            args, _ = m.call_args
+
+            command = args[0]
+
+            self.assertEqual(command[0], "qpdf")
+            self.assertEqual(command[1], "--replace-input")
+    # 3.1/5
 # 2/3
 
 
