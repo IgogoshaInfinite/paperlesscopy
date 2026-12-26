@@ -113,7 +113,7 @@ class _BaseNewStyleParser:
         return []
 
 
-# Текст "The Text" и архив из MULTI_PAGE_IMAGES_PDF (архив consumer пока не берет)
+# Текст "The Text" и архив из MULTI_PAGE_IMAGES_PDF
 class DummyParser(_BaseNewStyleParser):
     _ARCHIVE_SRC = MULTI_PAGE_IMAGES_PDF
 

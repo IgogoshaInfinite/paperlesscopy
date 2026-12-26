@@ -2,6 +2,8 @@
 # 2/3
 # дата создания из времени изменения файла
 import datetime
+# журнал решения об архиве (should_produce_archive)
+import logging  # 3.1/4
 # окружение для скрипта
 import os  # 2/4
 # копирование файлов в _write
@@ -66,12 +68,18 @@ from documents.utils import copy_basic_file_stats
 from documents.utils import copy_file_with_basic_stats
 # запуск скрипта (documents/utils.py)
 from documents.utils import run_subprocess  # 2/4
+# ARCHIVE_FILE_GENERATION из базы или окружения (paperless/config.py)
+from paperless.config import OcrConfig  # 3.1/4
+# варианты ARCHIVE_FILE_GENERATION (paperless/models.py)
+from paperless.models import ArchiveFileGenerationChoices  # 3.1/4
 # контекст для парсера (paperless/parsers/__init__.py)
 from paperless.parsers import ParserContext
 # тип класса парсера (paperless/parsers/__init__.py)
 from paperless.parsers import ParserProtocol
 # выбор парсера (paperless/parsers/registry.py)
 from paperless.parsers.registry import get_parser_registry
+# есть ли в PDF настоящий текст (paperless/parsers/utils.py, шаг 2)
+from paperless.parsers.utils import pdf_born_digital_text  # 3.1/4
 
 LOGGING_NAME: Final[str] = "paperless.consumer"
 
@@ -103,8 +111,74 @@ class ConsumerStatusShortMessage(StrEnum):
     GENERATING_THUMBNAIL = "generating_thumbnail"
     SAVE_DOCUMENT = "save_document"
     FINISHED = "finished"
+# 2/3
 
 
+# 3.1/4
+# Нужна ли архивная PDF/A; вызывается из ConsumerPlugin.run перед parse()
+def should_produce_archive(
+    parser: "ParserProtocol",
+    mime_type: str,
+    document_path: Path,
+    log: logging.Logger | None = None,
+) -> bool:
+    """Return True if a PDF/A archive should be produced for this document.
+
+    IMPORTANT: *parser* must be an instantiated parser, not the class.
+    ``requires_pdf_rendition`` and ``can_produce_archive`` are instance
+    ``@property`` methods — accessing them on the class returns the descriptor
+    (always truthy).
+    """
+    _log = log or logging.getLogger(LOGGING_NAME)
+
+    # Must produce a PDF so the frontend can display the original format at all.
+    if parser.requires_pdf_rendition:
+        _log.debug("Archive: yes - parser requires PDF rendition for frontend display")
+        return True
+
+    # Parser cannot produce an archive (e.g. TextDocumentParser).
+    if not parser.can_produce_archive:
+        _log.debug("Archive: no - parser cannot produce archives")
+        return False
+
+    generation = OcrConfig().archive_file_generation
+
+    if generation == ArchiveFileGenerationChoices.ALWAYS:
+        _log.debug("Archive: yes - ARCHIVE_FILE_GENERATION=always")
+        return True
+    if generation == ArchiveFileGenerationChoices.NEVER:
+        _log.debug("Archive: no - ARCHIVE_FILE_GENERATION=never")
+        return False
+
+    # auto: produce archives for scanned/image documents; skip for born-digital PDFs.
+    if mime_type.startswith("image/"):
+        _log.debug("Archive: yes - image document, ARCHIVE_FILE_GENERATION=auto")
+        return True
+    if mime_type == "application/pdf":
+        text, born_digital = pdf_born_digital_text(document_path, log=_log)
+        text_length = len(text) if text else 0
+        if born_digital:
+            _log.debug(
+                "Archive: no - born-digital PDF (text_length=%d),"
+                " ARCHIVE_FILE_GENERATION=auto",
+                text_length,
+            )
+            return False
+        _log.debug(
+            "Archive: yes - scanned/textless PDF (text_length=%d),"
+            " ARCHIVE_FILE_GENERATION=auto",
+            text_length,
+        )
+        return True
+    _log.debug(
+        "Archive: no - MIME type %r not eligible for auto archive generation",
+        mime_type,
+    )
+    return False
+# 3.1/4
+
+
+# 2/3
 # Общее для плагинов consumer: имя файла, отправка прогресса, ошибка
 class ConsumerPluginMixin:
     if TYPE_CHECKING:
@@ -271,6 +345,8 @@ class ConsumerPlugin(
                 text = None
                 date = None
                 thumbnail = None
+                archive_path = None  # 3.1/4
+                page_count = None  # 3.1/4
 
                 try:
                     self._send_progress(
@@ -281,9 +357,18 @@ class ConsumerPlugin(
                     )
                     self.log.debug(f"Parsing {self.filename}...")
 
+                    # 3.1/4
+                    produce_archive = should_produce_archive(
+                        document_parser,
+                        mime_type,
+                        self.working_copy,
+                        self.log,
+                    )
+                    # 3.1/4
                     document_parser.parse(
                         self.working_copy,
                         mime_type,
+                        produce_archive=produce_archive,  # 3.1/4
                     )
 
                     self.log.debug(f"Generating thumbnail for {self.filename}...")
@@ -300,6 +385,13 @@ class ConsumerPlugin(
 
                     text = document_parser.get_text()
                     date = document_parser.get_date()
+                    # 3.1/4
+                    archive_path = document_parser.get_archive_path()
+                    page_count = document_parser.get_page_count(
+                        self.working_copy,
+                        mime_type,
+                    )
+                    # 3.1/4
 
                 except ParseError as e:
                     self._fail(
@@ -330,6 +422,7 @@ class ConsumerPlugin(
                         document = self._store(
                             text=text,
                             date=date,
+                            page_count=page_count,  # 3.1/4
                             mime_type=mime_type,
                         )
 
@@ -351,6 +444,24 @@ class ConsumerPlugin(
                                 thumbnail,
                                 document.thumbnail_path,
                             )
+
+                            # 3.1/4
+                            if archive_path and Path(archive_path).is_file():
+                                generated_archive_filename = generate_unique_filename(
+                                    document,
+                                    archive_filename=True,
+                                )
+                                document.archive_filename = generated_archive_filename
+                                create_source_path_directory(document.archive_path)
+                                self._write(
+                                    archive_path,
+                                    document.archive_path,
+                                )
+
+                                document.archive_checksum = compute_checksum(
+                                    document.archive_path,
+                                )
+                            # 3.1/4
 
                         # Don't save with the lock active. Saving will cause the file
                         # renaming logic to acquire the lock as well.
@@ -409,6 +520,7 @@ class ConsumerPlugin(
         self,
         text: str,
         date: datetime.datetime | None,
+        page_count: int | None,  # 3.1/4
         mime_type: str,
     ) -> Document:
         # If someone gave us the original filename, use it instead of doc.
@@ -449,6 +561,7 @@ class ConsumerPlugin(
             checksum=compute_checksum(file_for_checksum),
             created=create_date,
             modified=create_date,
+            page_count=page_count,  # 3.1/4
             original_filename=self.filename,
         )
 
@@ -501,7 +614,7 @@ class ConsumerPreflightPlugin(
         """
         checksum = compute_checksum(Path(self.input_doc.original_file))
         existing_doc = Document.global_objects.filter(
-            Q(checksum=checksum),
+            Q(checksum=checksum) | Q(archive_checksum=checksum),  # 3.1/4
         )
         if existing_doc.exists():
             existing_doc = existing_doc.order_by("-created")
@@ -555,6 +668,7 @@ class ConsumerPreflightPlugin(
         settings.SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
         settings.THUMBNAIL_DIR.mkdir(parents=True, exist_ok=True)
         settings.ORIGINALS_DIR.mkdir(parents=True, exist_ok=True)
+        settings.ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)  # 3.1/4
 
     def run(self) -> None:
         self._send_progress(

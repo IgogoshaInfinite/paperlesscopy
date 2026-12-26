@@ -16,15 +16,22 @@ class DocumentAdmin(admin.ModelAdmin):
         "mime_type",
         "filename",
         "checksum",
+        "archive_filename",  # 3.1/4
+        "archive_checksum",  # 3.1/4
         "original_filename",
         "deleted_at",  # 2/3
     )
 
     list_display_links = ("title",)
 
-    list_display = ("id", "title", "mime_type", "filename")
+    list_display = ("id", "title", "mime_type", "filename", "archive_filename")  # 3.1/4
 
-    list_filter = (("mime_type"),)
+    # 3.1/4
+    list_filter = (
+        ("mime_type"),
+        ("archive_filename", admin.EmptyFieldListFilter),
+    )
+    # 3.1/4
 
     ordering = ["-id"]
 
