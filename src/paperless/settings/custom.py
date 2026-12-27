@@ -1,5 +1,9 @@
 # файл 1/2
 # 1/2
+# тип результата parse_ignore_dates
+import datetime  # 3.1/6
+# предупреждение о китайской локали (parse_dateparser_languages)
+import logging  # 3.1/6
 # переменные окружения
 import os
 # тип папки данных
@@ -13,6 +17,8 @@ from paperless.settings.parsers import get_choice_from_env
 from paperless.settings.parsers import get_int_from_env
 # PAPERLESS_DB_OPTIONS в словарь
 from paperless.settings.parsers import parse_dict_from_str
+
+logger = logging.getLogger(__name__)  # 3.1/6
 
 
 # Адреса с учетом подпапки PAPERLESS_FORCE_SCRIPT_NAME; вызывается из settings/__init__.py
@@ -209,3 +215,53 @@ def parse_db_settings(data_dir: Path) -> dict[str, dict[str, Any]]:
 
     return {"default": db_config}
 # 1/2
+
+
+# 3.1/6
+# Список локалей dateparser из строки "de+en"; вызывается из settings/__init__.py
+def parse_dateparser_languages(languages: str | None) -> list[str]:
+    language_list = languages.split("+") if languages else []
+    # There is an unfixed issue in zh-Hant and zh-Hans locales in the dateparser lib.
+    # See: https://github.com/scrapinghub/dateparser/issues/875
+    for index, language in enumerate(language_list):
+        if language.startswith("zh-") and "zh" not in language_list:
+            logger.warning(
+                f"Chinese locale detected: {language}. dateparser might fail to parse"
+                f' some dates with this locale, so Chinese ("zh") will be used as a fallback.',
+            )
+            language_list.append("zh")
+
+    from dateparser.languages.loader import LocaleDataLoader
+
+    return list(LocaleDataLoader().get_locale_map(locales=language_list))
+
+
+def parse_ignore_dates(
+    env_ignore: str,
+    date_order: str,
+) -> set[datetime.date]:
+    """
+    If the PAPERLESS_IGNORE_DATES environment variable is set, parse the
+    user provided string(s) into dates
+
+    Args:
+        env_ignore (str): The value of the environment variable, comma separated dates
+        date_order (str): The format of the date strings.
+
+    Returns:
+        set[datetime.date]: The set of parsed date objects
+    """
+    import dateparser
+
+    ignored_dates = set()
+    for s in env_ignore.split(","):
+        d = dateparser.parse(
+            s,
+            settings={
+                "DATE_ORDER": date_order,
+            },
+        )
+        if d:
+            ignored_dates.add(d.date())
+    return ignored_dates
+# 3.1/6

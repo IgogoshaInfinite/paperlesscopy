@@ -1,5 +1,7 @@
 # файл 2/3
 # 2/3
+# ожидаемые даты (TestConsumerCreatedDate)
+import datetime  # 3.1/6
 # копирование образцов
 import shutil
 # права на запуск тестовых скриптов (PreConsumeTestCase)
@@ -482,6 +484,139 @@ class TestConsumer(
             self.assertEqual(command[1], "--replace-input")
     # 3.1/5
 # 2/3
+
+
+# 3.1/6
+# Дата created из текста или имени файла; настоящий парсер OCR на образцах 0000005/0000006.pdf
+@mock.patch("documents.consumer.magic.from_file", fake_magic_from_file)
+class TestConsumerCreatedDate(DirectoriesMixin, GetConsumerMixin, TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+
+    def test_consume_date_from_content(self) -> None:
+        """
+        GIVEN:
+            - File content with date in DMY (default) format
+
+        THEN:
+            - Should parse the date from the file content
+        """
+        src = (
+            Path(__file__).parent
+            / "samples"
+            / "documents"
+            / "originals"
+            / "0000005.pdf"
+        )
+        dst = self.dirs.scratch_dir / "sample.pdf"
+        shutil.copy(src, dst)
+
+        with self.get_consumer(dst) as consumer:
+            consumer.run()
+
+            document = Document.objects.first()
+            assert document is not None
+
+        self.assertEqual(
+            document.created,
+            datetime.date(1996, 2, 20),
+        )
+
+    @override_settings(FILENAME_DATE_ORDER="YMD")
+    def test_consume_date_from_filename(self) -> None:
+        """
+        GIVEN:
+            - File content with date in DMY (default) format
+            - Filename with date in YMD format
+
+        THEN:
+            - Should parse the date from the filename
+        """
+        src = (
+            Path(__file__).parent
+            / "samples"
+            / "documents"
+            / "originals"
+            / "0000005.pdf"
+        )
+        dst = self.dirs.scratch_dir / "Scan - 2022-02-01.pdf"
+        shutil.copy(src, dst)
+
+        with self.get_consumer(dst) as consumer:
+            consumer.run()
+
+            document = Document.objects.first()
+            assert document is not None
+
+        self.assertEqual(
+            document.created,
+            datetime.date(2022, 2, 1),
+        )
+
+    def test_consume_date_filename_date_use_content(self) -> None:
+        """
+        GIVEN:
+            - File content with date in DMY (default) format
+            - Filename date parsing disabled
+            - Filename with date in YMD format
+
+        THEN:
+            - Should parse the date from the content
+        """
+        src = (
+            Path(__file__).parent
+            / "samples"
+            / "documents"
+            / "originals"
+            / "0000005.pdf"
+        )
+        dst = self.dirs.scratch_dir / "Scan - 2022-02-01.pdf"
+        shutil.copy(src, dst)
+
+        with self.get_consumer(dst) as consumer:
+            consumer.run()
+
+            document = Document.objects.first()
+            assert document is not None
+
+        self.assertEqual(
+            document.created,
+            datetime.date(1996, 2, 20),
+        )
+
+    @override_settings(
+        IGNORE_DATES=(datetime.date(2010, 12, 13), datetime.date(2011, 11, 12)),
+    )
+    def test_consume_date_use_content_with_ignore(self) -> None:
+        """
+        GIVEN:
+            - File content with dates in DMY (default) format
+            - File content includes ignored dates
+
+        THEN:
+            - Should parse the date from the filename
+        """
+        src = (
+            Path(__file__).parent
+            / "samples"
+            / "documents"
+            / "originals"
+            / "0000006.pdf"
+        )
+        dst = self.dirs.scratch_dir / "0000006.pdf"
+        shutil.copy(src, dst)
+
+        with self.get_consumer(dst) as consumer:
+            consumer.run()
+
+            document = Document.objects.first()
+            assert document is not None
+
+        self.assertEqual(
+            document.created,
+            datetime.date(1997, 2, 20),
+        )
+# 3.1/6
 
 
 # 3.1/3

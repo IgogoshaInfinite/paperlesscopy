@@ -56,6 +56,8 @@ from documents.plugins.base import ConsumeTaskPlugin
 from documents.plugins.base import NoCleanupPluginMixin
 # плагин без setup (documents/plugins/base.py)
 from documents.plugins.base import NoSetupPluginMixin
+# поиск даты в имени и тексте (documents/plugins/date_parsing)
+from documents.plugins.date_parsing import get_date_parser  # 3.1/6
 # тип менеджера прогресса (documents/plugins/helpers.py)
 from documents.plugins.helpers import ProgressManager
 # статусы прогресса (documents/plugins/helpers.py)
@@ -109,6 +111,7 @@ class ConsumerStatusShortMessage(StrEnum):
     UNSUPPORTED_TYPE = "unsupported_type"
     PARSING_DOCUMENT = "parsing_document"
     GENERATING_THUMBNAIL = "generating_thumbnail"
+    PARSE_DATE = "parse_date"  # 3.1/6
     SAVE_DOCUMENT = "save_document"
     FINISHED = "finished"
 # 2/3
@@ -421,6 +424,17 @@ class ConsumerPlugin(
 
                     text = document_parser.get_text()
                     date = document_parser.get_date()
+                    # 3.1/6
+                    if date is None:
+                        self._send_progress(
+                            90,
+                            100,
+                            ProgressStatusOptions.WORKING,
+                            ConsumerStatusShortMessage.PARSE_DATE,
+                        )
+                        with get_date_parser() as date_parser:
+                            date = next(date_parser.parse(self.filename, text), None)
+                    # 3.1/6
                     # 3.1/4
                     archive_path = document_parser.get_archive_path()
                     page_count = document_parser.get_page_count(

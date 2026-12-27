@@ -1,5 +1,7 @@
 # файл 1/2
 # 1/2
+# тип IGNORE_DATES
+import datetime  # 3.1/6
 # настройка журнала из словаря LOGGING
 import logging.config  # 2/5
 # деление ядер на воркеры (default_threads_per_worker)
@@ -22,8 +24,12 @@ from dotenv import load_dotenv
 
 # DATABASES (settings/custom.py)
 from paperless.settings.custom import parse_db_settings
+# языки дат из PAPERLESS_DATE_PARSER_LANGUAGES (settings/custom.py)
+from paperless.settings.custom import parse_dateparser_languages  # 3.1/6
 # адреса приложения (settings/custom.py)
 from paperless.settings.custom import parse_hosting_settings
+# даты из PAPERLESS_IGNORE_DATES (settings/custom.py)
+from paperless.settings.custom import parse_ignore_dates  # 3.1/6
 # адрес Redis для Celery (settings/custom.py)
 from paperless.settings.custom import parse_redis_url  # 1/5
 # bool из переменной (settings/parsers.py)
@@ -77,6 +83,13 @@ DATA_DIR = get_path_from_env("PAPERLESS_DATA_DIR", BASE_DIR.parent / "data")
 # threads.
 MEDIA_LOCK = MEDIA_ROOT / "media.lock"
 # 2/3
+
+# 3.1/6
+MATCH_REGEX_TIMEOUT_SECONDS: Final[float] = get_float_from_env(
+    "PAPERLESS_MATCH_REGEX_TIMEOUT_SECONDS",
+    0.1,
+)
+# 3.1/6
 
 # 1/2
 LOGGING_DIR = get_path_from_env("PAPERLESS_LOGGING_DIR", DATA_DIR / "log")  # 2/5
@@ -470,9 +483,33 @@ MAX_IMAGE_PIXELS: Final[int | None] = get_int_from_env(
 PRE_CONSUME_SCRIPT = os.getenv("PAPERLESS_PRE_CONSUME_SCRIPT")
 # 2/4
 
+# 3.1/6
+# Specify the default date order (for autodetected dates)
+DATE_ORDER = os.getenv("PAPERLESS_DATE_ORDER", "DMY")
+FILENAME_DATE_ORDER = os.getenv("PAPERLESS_FILENAME_DATE_ORDER")
+
+
+# If not set, we will infer it at runtime
+DATE_PARSER_LANGUAGES = (
+    parse_dateparser_languages(
+        os.getenv("PAPERLESS_DATE_PARSER_LANGUAGES"),
+    )
+    if os.getenv("PAPERLESS_DATE_PARSER_LANGUAGES")
+    else None
+)
+# 3.1/6
+
 # 2/2
 THUMBNAIL_FONT_NAME = os.getenv(
     "PAPERLESS_THUMBNAIL_FONT_NAME",
     "/usr/share/fonts/liberation/LiberationSerif-Regular.ttf",
 )
 # 2/2
+
+# 3.1/6
+# List dates that should be ignored when trying to parse date from document text
+IGNORE_DATES: set[datetime.date] = set()
+
+if os.getenv("PAPERLESS_IGNORE_DATES") is not None:
+    IGNORE_DATES = parse_ignore_dates(os.getenv("PAPERLESS_IGNORE_DATES"), DATE_ORDER)
+# 3.1/6
