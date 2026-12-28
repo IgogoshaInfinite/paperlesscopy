@@ -2,6 +2,8 @@
 # 2/5
 # журнал paperless.tasks
 import logging
+# перенос архива и миниатюры на место
+import shutil  # 3.1/7
 # временная папка задачи
 from pathlib import Path
 # временная папка для плагинов
@@ -11,8 +13,12 @@ from tempfile import TemporaryDirectory
 from celery import Task
 # задача Celery без привязки к приложению
 from celery import shared_task
-# SCRATCH_DIR
+# SCRATCH_DIR, MEDIA_LOCK
 from django.conf import settings
+# обновление полей документа одной транзакцией
+from django.db import transaction  # 3.1/7
+# блокировка папки media между процессами
+from filelock import FileLock  # 3.1/7
 
 # отказ из-за дубликата (documents/consumer.py)
 from documents.consumer import ConsumeFileDuplicateError
@@ -20,6 +26,8 @@ from documents.consumer import ConsumeFileDuplicateError
 from documents.consumer import ConsumerPlugin
 # плагин проверок (documents/consumer.py)
 from documents.consumer import ConsumerPreflightPlugin
+# нужна ли архивная PDF/A (documents/consumer.py)
+from documents.consumer import should_produce_archive  # 3.1/7
 # входной документ (documents/data_models.py)
 from documents.data_models import ConsumableDocument
 # результат при дубликате (documents/data_models.py)
@@ -28,14 +36,26 @@ from documents.data_models import ConsumeFileDuplicateResult
 from documents.data_models import ConsumeFileSuccessResult
 # переопределения (documents/data_models.py)
 from documents.data_models import DocumentMetadataOverrides
+# папка под архив (documents/file_handling.py)
+from documents.file_handling import create_source_path_directory  # 3.1/7
+# свободное имя архива (documents/file_handling.py)
+from documents.file_handling import generate_unique_filename  # 3.1/7
+# модель документа (documents/models.py)
+from documents.models import Document  # 3.1/7
 # тип класса плагина (documents/plugins/base.py)
 from documents.plugins.base import ConsumeTaskPlugin
 # прогресс через channels (documents/plugins/helpers.py)
 from documents.plugins.helpers import ProgressManager
 # статус FAILED (documents/plugins/helpers.py)
 from documents.plugins.helpers import ProgressStatusOptions
+# контрольная сумма архива (documents/utils.py)
+from documents.utils import compute_checksum  # 3.1/7
 # ID задачи для журнала (paperless/logging.py)
 from paperless.logging import consume_task_id
+# контекст парсера (paperless/parsers/__init__.py)
+from paperless.parsers import ParserContext  # 3.1/7
+# выбор парсера (paperless/parsers/registry.py)
+from paperless.parsers.registry import get_parser_registry  # 3.1/7
 
 logger = logging.getLogger("paperless.tasks")
 
@@ -123,3 +143,82 @@ def consume_file(
     finally:
         consume_task_id.reset(token)
 # 2/5
+
+
+# 3.1/7
+# Заново текст, миниатюра и (если нужно) архив уже принятого документа; вызывает команда
+# document_archiver (documents/management/commands/document_archiver.py), позже - API (этап 7.2)
+@shared_task
+def update_document_content_maybe_archive_file(
+    document_id,
+) -> None:
+    """
+    Re-creates OCR content and thumbnail for a document, and archive file if
+    it exists.
+    """
+    document = Document.objects.get(id=document_id)
+
+    mime_type = document.mime_type
+
+    parser_class = get_parser_registry().get_parser_for_file(
+        mime_type,
+        document.original_filename or "",
+        document.source_path,
+    )
+
+    if not parser_class:
+        logger.error(
+            f"No parser found for mime type {mime_type}, cannot "
+            f"archive document {document} (ID: {document_id})",
+        )
+        return
+
+    with parser_class() as parser:
+        parser.configure(ParserContext())
+
+        try:
+            produce_archive = should_produce_archive(
+                parser,
+                mime_type,
+                document.source_path,
+            )
+            parser.parse(
+                document.source_path,
+                mime_type,
+                produce_archive=produce_archive,
+            )
+
+            thumbnail = parser.get_thumbnail(document.source_path, mime_type)
+
+            with transaction.atomic():
+                if parser.get_archive_path():
+                    checksum = compute_checksum(parser.get_archive_path())
+                    # I'm going to save first so that in case the file move
+                    # fails, the database is rolled back.
+                    # We also don't use save() since that triggers the filehandling
+                    # logic, and we don't want that yet (file not yet in place)
+                    document.archive_filename = generate_unique_filename(
+                        document,
+                        archive_filename=True,
+                    )
+                    Document.objects.filter(pk=document.pk).update(
+                        archive_checksum=checksum,
+                        content=parser.get_text(),
+                        archive_filename=document.archive_filename,
+                    )
+                else:
+                    Document.objects.filter(pk=document.pk).update(
+                        content=parser.get_text(),
+                    )
+
+                with FileLock(settings.MEDIA_LOCK):
+                    if parser.get_archive_path():
+                        create_source_path_directory(document.archive_path)
+                        shutil.move(parser.get_archive_path(), document.archive_path)
+                    shutil.move(thumbnail, document.thumbnail_path)
+
+        except Exception:
+            logger.exception(
+                f"Error while parsing document {document} (ID: {document_id})",
+            )
+# 3.1/7

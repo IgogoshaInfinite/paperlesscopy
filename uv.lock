@@ -499,6 +499,19 @@ wheels = [
 ]
 
 [[package]]
+name = "django-rich"
+version = "2.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "rich" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a6/67/e307a5fef657e7992468f567b521534c52e01bdda5a1ae5b12de679a670f/django_rich-2.2.0.tar.gz", hash = "sha256:ecec7842d040024ed8a225699388535e46b87277550c33f46193b52cece2f780", size = 62427, upload-time = "2025-09-18T11:42:17.182Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/27/ed/23fa669493d78cd67e7f6734fa380f8690f2b4d75b4f72fd645a52c3b32a/django_rich-2.2.0-py3-none-any.whl", hash = "sha256:a0d2c916bd9750b6e9beb57407aef5e836c8705d7dbe9e4fd4725f7bbe41c407", size = 9210, upload-time = "2025-09-18T11:42:15.779Z" },
+]
+
+[[package]]
 name = "django-soft-delete"
 version = "1.0.23"
 source = { registry = "https://pypi.org/simple" }
@@ -938,6 +951,7 @@ dependencies = [
     { name = "concurrent-log-handler" },
     { name = "dateparser" },
     { name = "django" },
+    { name = "django-rich" },
     { name = "django-soft-delete" },
     { name = "filelock" },
     { name = "ocrmypdf", extra = ["heic"] },
@@ -985,6 +999,7 @@ requires-dist = [
     { name = "concurrent-log-handler", specifier = "~=0.9.25" },
     { name = "dateparser", specifier = "~=1.4" },
     { name = "django", specifier = "~=5.2.13" },
+    { name = "django-rich", specifier = "~=2.2.0" },
     { name = "django-soft-delete", specifier = "~=1.0.18" },
     { name = "filelock", specifier = ">=3.32,<4.3" },
     { name = "ocrmypdf", extras = ["heic"], specifier = ">=17.12,<17.13" },

@@ -25,6 +25,7 @@ dependencies = [
   # WARNING: django does not use semver.
   #          Only patch versions are guaranteed to not introduce breaking changes.
   "django~=5.2.13",
+  "django-rich~=2.2.0",  # 3.1/7
   "django-soft-delete~=1.0.18",  # 2/3
   "filelock>=3.32,<4.3",  # 2/3
   "ocrmypdf[heic]>=17.12,<17.13",  # 2/2
