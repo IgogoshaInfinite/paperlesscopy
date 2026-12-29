@@ -28,11 +28,13 @@ dependencies = [
   "django-rich~=2.2.0",  # 3.1/7
   "django-soft-delete~=1.0.18",  # 2/3
   "filelock>=3.32,<4.3",  # 2/3
+  "gotenberg-client[httpx]~=1.0",  # 3.2/1
   "ocrmypdf[heic]>=17.12,<17.13",  # 2/2
   "python-dotenv~=1.2.1",  # 1/2
   "python-magic~=0.4.27",  # 2/3
   "redis[hiredis]~=6.4.0",  # 1/5
   "regex>=2026.7.19",  # 3.1/6
+  "tika-client[httpx]~=1.0",  # 3.2/1
   "watchfiles>=1.2",  # 2/6
 ]
 [project.optional-dependencies]
@@ -54,6 +56,7 @@ testing = [
   "pytest-cov~=7.1.0",
   "pytest-django>=4.12,<4.15",
   "pytest-env~=1.7.0",
+  "pytest-httpx",  # 3.2/1
   "pytest-mock~=3.15.1",
   "pytest-xdist~=3.8.0",
 ]
@@ -97,6 +100,13 @@ addopts = [
 DJANGO_SETTINGS_MODULE = "paperless.settings"
 # 2/6
 markers = [
+  # 2/6
+  # 3.2/1
+  "live: Integration tests requiring external services (Gotenberg, Tika, nginx, etc)",
+  "gotenberg: Tests requiring Gotenberg service",
+  "tika: Tests requiring Tika service",
+  # 3.2/1
+  # 2/6
   "date_parsing: Tests which cover date parsing from content or filename",  # 3.1/6
   "management: Tests which cover management commands/functionality",
 ]

@@ -318,6 +318,7 @@ LOGGING = {
         "ocrmypdf": {"handlers": ["file_paperless"], "level": "INFO"},  # 3.1/3
         "celery": {"handlers": ["file_celery"], "level": "DEBUG"},
         "kombu": {"handlers": ["file_celery"], "level": "DEBUG"},
+        "httpx": {"level": "WARNING"},  # 3.2/1
     },
 }
 
@@ -505,6 +506,19 @@ THUMBNAIL_FONT_NAME = os.getenv(
     "/usr/share/fonts/liberation/LiberationSerif-Regular.ttf",
 )
 # 2/2
+
+# 3.2/1
+# Tika settings
+TIKA_ENABLED = get_bool_from_env("PAPERLESS_TIKA_ENABLED", "NO")
+TIKA_ENDPOINT = os.getenv("PAPERLESS_TIKA_ENDPOINT", "http://localhost:9998")
+TIKA_GOTENBERG_ENDPOINT = os.getenv(
+    "PAPERLESS_TIKA_GOTENBERG_ENDPOINT",
+    "http://localhost:3000",
+)
+
+# Tika parser is now integrated into the main parser registry
+# No separate Django app needed
+# 3.2/1
 
 # 3.1/6
 # List dates that should be ignored when trying to parse date from document text

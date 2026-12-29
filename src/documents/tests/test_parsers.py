@@ -2,6 +2,8 @@
 # 2/6
 # ошибка qpdf в test_double_failure_uses_default_thumbnail
 import subprocess  # 3.1/2
+# тип фикстуры-генератора _tika_registry
+from collections.abc import Generator  # 3.2/1
 # пути к PDF и миниатюрам
 from pathlib import Path  # 3.1/2
 
@@ -11,6 +13,8 @@ import pikepdf  # 3.1/2
 import pytest
 # проверка размера и формата картинок
 from PIL import Image  # 3.1/2
+# тип фикстуры settings (pytest-django)
+from pytest_django.fixtures import Settings  # 3.2/1
 # тип фикстуры mocker (pytest-mock)
 from pytest_mock import MockerFixture  # 3.1/2
 
@@ -34,10 +38,31 @@ from documents.parsers import make_thumbnail_from_pdf  # 3.1/2
 from documents.parsers import rasterize_pdf_page_to_png  # 3.1/2
 # реестр парсеров (paperless/parsers/registry.py)
 from paperless.parsers.registry import get_parser_registry
+# пересборка реестра с TIKA_ENABLED (paperless/parsers/registry.py)
+from paperless.parsers.registry import reset_parser_registry  # 3.2/1
 # ожидаемый парсер OCR (paperless/parsers/tesseract.py)
 from paperless.parsers.tesseract import RasterisedDocumentParser  # 3.1/3
 # ожидаемый парсер (paperless/parsers/text.py)
 from paperless.parsers.text import TextDocumentParser
+# ожидаемый парсер офисных форматов (paperless/parsers/tika.py)
+from paperless.parsers.tika import TikaDocumentParser  # 3.2/1
+
+
+# 2/6
+# 3.2/1
+@pytest.fixture()
+def _tika_registry(settings: Settings) -> Generator[None, None, None]:
+    """
+    Rebuild the parser registry with Tika enabled for the duration of the
+    test, then reset on exit so other tests see the default (Tika-disabled)
+    registry.
+    """
+    settings.TIKA_ENABLED = True
+    reset_parser_registry()
+    yield
+    reset_parser_registry()
+# 3.2/1
+# 2/6
 
 
 # Какой парсер и расширение выбираются по MIME-типу
@@ -95,6 +120,44 @@ class TestParserAvailability:
             get_parser_registry().get_parser_for_file(mime_type, "")(),
             TextDocumentParser,
         )
+
+    # 2/6
+    # 3.2/1
+    @pytest.mark.usefixtures("_tika_registry")
+    @pytest.mark.parametrize(
+        ("mime_type", "ext"),
+        [
+            pytest.param(
+                "application/vnd.oasis.opendocument.text",
+                ".odt",
+                id="odt",
+            ),
+            pytest.param("text/rtf", ".rtf", id="rtf"),
+            pytest.param("application/msword", ".doc", id="doc"),
+            pytest.param(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".docx",
+                id="docx",
+            ),
+        ],
+    )
+    def test_tika_parser(self, mime_type: str, ext: str) -> None:
+        """
+        GIVEN:
+            - Various mime types of an office document form
+        WHEN:
+            - The parser class is instantiated
+        THEN:
+            - The Tika/Gotenberg based parser is returned
+        """
+        assert ext in get_supported_file_extensions()
+        assert get_default_file_extension(mime_type) == ext
+        assert isinstance(
+            get_parser_registry().get_parser_for_file(mime_type, "")(),
+            TikaDocumentParser,
+        )
+    # 3.2/1
+    # 2/6
 
     # Неизвестный тип - парсера нет
     def test_no_parser_for_mime(self) -> None:

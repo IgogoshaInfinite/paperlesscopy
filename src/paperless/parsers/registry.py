@@ -213,9 +213,12 @@ class ParserRegistry:
         # 2/2
         # текстовый парсер (paperless/parsers/text.py)
         from paperless.parsers.text import TextDocumentParser
+        # парсер офисных форматов (paperless/parsers/tika.py)
+        from paperless.parsers.tika import TikaDocumentParser  # 3.2/1
 
         self.register_builtin(TextDocumentParser)
         # 2/2
+        self.register_builtin(TikaDocumentParser)  # 3.2/1
         self.register_builtin(RasterisedDocumentParser)  # 3.1/3
 
     # ------------------------------------------------------------------
