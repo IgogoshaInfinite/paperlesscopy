@@ -72,6 +72,8 @@ from documents.utils import copy_file_with_basic_stats
 from documents.utils import run_subprocess  # 2/4
 # ARCHIVE_FILE_GENERATION из базы или окружения (paperless/config.py)
 from paperless.config import OcrConfig  # 3.1/4
+# режим удалённого OCR (paperless/config.py)
+from paperless.config import RemoteOCRConfig  # 3.2/3
 # варианты ARCHIVE_FILE_GENERATION (paperless/models.py)
 from paperless.models import ArchiveFileGenerationChoices  # 3.1/4
 # контекст для парсера (paperless/parsers/__init__.py)
@@ -351,6 +353,14 @@ class ConsumerPlugin(
                 except Exception as e:
                     self.log.error(f"Error attempting to clean PDF: {e}")
             # 3.1/5
+
+            # 3.2/3
+            # Workflows have already run at this point, so the metadata knows
+            # whether this document was singled out for remote OCR
+            allow_remote = (
+                self.metadata.remote_ocr or RemoteOCRConfig().remote_ocr_by_default
+            )
+            # 3.2/3
             # 2/3
 
             # Based on the mime type, get the parser for that type
@@ -359,6 +369,7 @@ class ConsumerPlugin(
                     mime_type,
                     self.filename,
                     self.working_copy,
+                    allow_remote=allow_remote,  # 3.2/3
                 )
             )
             if not parser_class:
@@ -366,6 +377,20 @@ class ConsumerPlugin(
                     ConsumerStatusShortMessage.UNSUPPORTED_TYPE,
                     f"Unsupported mime type {mime_type}",
                 )
+            # 2/3
+
+            # 3.2/3
+            if self.metadata.remote_ocr and not getattr(
+                parser_class,
+                "uses_remote_service",
+                False,
+            ):
+                self.log.warning(
+                    "Remote OCR was requested for this document but no remote "
+                    "parser is available for it, processing locally instead.",
+                )
+            # 3.2/3
+            # 2/3
 
             self.run_pre_consume_script()  # 2/4
 

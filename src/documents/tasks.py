@@ -50,6 +50,8 @@ from documents.plugins.helpers import ProgressManager
 from documents.plugins.helpers import ProgressStatusOptions
 # контрольная сумма архива (documents/utils.py)
 from documents.utils import compute_checksum  # 3.1/7
+# режим удалённого OCR (paperless/config.py)
+from paperless.config import RemoteOCRConfig  # 3.2/3
 # ID задачи для журнала (paperless/logging.py)
 from paperless.logging import consume_task_id
 # контекст парсера (paperless/parsers/__init__.py)
@@ -148,13 +150,19 @@ def consume_file(
 # 3.1/7
 # Заново текст, миниатюра и (если нужно) архив уже принятого документа; вызывает команда
 # document_archiver (documents/management/commands/document_archiver.py), позже - API (этап 7.2)
+# Параметр remote_ocr и второй абзац docstring - шаг 3.2/3
 @shared_task
 def update_document_content_maybe_archive_file(
     document_id,
+    *,  # 3.2/3
+    remote_ocr: bool = False,  # 3.2/3
 ) -> None:
     """
     Re-creates OCR content and thumbnail for a document, and archive file if
     it exists.
+
+    Remote OCR is used only when the engine is configured to handle everything
+    or if explicitly asked for via ``remote_ocr``.
     """
     document = Document.objects.get(id=document_id)
 
@@ -164,6 +172,7 @@ def update_document_content_maybe_archive_file(
         mime_type,
         document.original_filename or "",
         document.source_path,
+        allow_remote=remote_ocr or RemoteOCRConfig().remote_ocr_by_default,  # 3.2/3
     )
 
     if not parser_class:
