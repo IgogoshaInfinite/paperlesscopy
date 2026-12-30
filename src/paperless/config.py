@@ -20,6 +20,8 @@ from paperless.models import ColorConvertChoices
 from paperless.models import ModeChoices
 # варианты OCR_OUTPUT_TYPE (paperless/models.py)
 from paperless.models import OutputTypeChoices
+# режим удалённого OCR (paperless/models.py)
+from paperless.models import RemoteOCRMode  # 3.2/2
 
 
 @dataclasses.dataclass
@@ -120,3 +122,47 @@ class OcrConfig(OutputTypeConfig):
                 user_args = {}
         self.user_args = user_args
 # 3.1/3
+
+
+# 3.2/2
+# Настройки удалённого OCR: база (ApplicationConfiguration) важнее окружения (REMOTE_OCR_*);
+# читают RemoteEngineConfig.from_app_config (paperless/parsers/remote.py)
+@dataclasses.dataclass
+class RemoteOCRConfig(BaseConfig):
+    """
+    Settings for the remote (cloud) OCR parser
+    """
+
+    remote_ocr_engine: str | None = dataclasses.field(init=False)
+    remote_ocr_api_key: str | None = dataclasses.field(init=False)
+    remote_ocr_endpoint: str | None = dataclasses.field(init=False)
+    remote_ocr_mode: RemoteOCRMode = dataclasses.field(init=False)
+
+    # Значения из базы, а если там пусто - из окружения
+    def __post_init__(self) -> None:
+        app_config = self._get_config_instance()
+
+        self.remote_ocr_engine = (
+            app_config.remote_ocr_engine or settings.REMOTE_OCR_ENGINE
+        )
+        self.remote_ocr_api_key = (
+            app_config.remote_ocr_api_key or settings.REMOTE_OCR_API_KEY
+        )
+        self.remote_ocr_endpoint = (
+            app_config.remote_ocr_endpoint or settings.REMOTE_OCR_ENDPOINT
+        )
+        self.remote_ocr_mode = app_config.remote_ocr_mode or RemoteOCRMode(
+            settings.REMOTE_OCR_MODE,
+        )
+
+    @property
+    def remote_ocr_by_default(self) -> bool:
+        """
+        Whether every supported document goes to the remote engine.
+
+        When False the remote engine is used only for documents that
+        explicitly asked for it, i.e. a workflow matched during consumption or
+        the user ticked the box when reprocessing.
+        """
+        return self.remote_ocr_mode == RemoteOCRMode.ALWAYS
+# 3.2/2

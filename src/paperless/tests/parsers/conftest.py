@@ -19,6 +19,8 @@ import pytest
 # настройки окружения в make_tesseract_parser
 from django.test import override_settings  # 3.1/3
 
+# парсер для фикстуры remote_parser (paperless/parsers/remote.py)
+from paperless.parsers.remote import RemoteDocumentParser  # 3.2/2
 # парсер для фикстур tesseract_parser и make_tesseract_parser (paperless/parsers/tesseract.py)
 from paperless.parsers.tesseract import RasterisedDocumentParser  # 3.1/3
 # парсер для фикстуры text_parser (paperless/parsers/text.py)
@@ -36,6 +38,8 @@ if TYPE_CHECKING:
     # тип фикстуры null_app_config
     from unittest.mock import MagicMock  # 3.1/3
 
+    # тип фикстур azure_settings и no_engine_settings (pytest-django)
+    from pytest_django.fixtures import Settings  # 3.2/2
     # тип фикстуры mocker (pytest-mock)
     from pytest_mock import MockerFixture  # 3.1/3
 
@@ -105,6 +109,88 @@ def text_parser() -> Generator[TextDocumentParser, None, None]:
     with TextDocumentParser() as parser:
         yield parser
 # 2/2
+
+
+# 3.2/2
+# ------------------------------------------------------------------
+# Remote parser instance
+# ------------------------------------------------------------------
+
+
+@pytest.fixture()
+def remote_parser() -> Generator[RemoteDocumentParser, None, None]:
+    """Yield a RemoteDocumentParser and clean up its temporary directory afterwards.
+
+    Yields
+    ------
+    RemoteDocumentParser
+        A ready-to-use parser instance.
+    """
+    with RemoteDocumentParser() as parser:
+        yield parser
+
+
+# ------------------------------------------------------------------
+# Remote parser settings helpers
+# ------------------------------------------------------------------
+
+
+# Пустая запись настроек без обращения к базе; основа azure_settings и no_engine_settings
+@pytest.fixture()
+def empty_remote_ocr_app_config(mocker: MockerFixture) -> MagicMock:
+    # empty app config without accessing db
+    app_config = mocker.MagicMock(
+        remote_ocr_engine=None,
+        remote_ocr_api_key=None,
+        remote_ocr_endpoint=None,
+        remote_ocr_mode=None,
+    )
+    mocker.patch(
+        "paperless.config.BaseConfig._get_config_instance",
+        return_value=app_config,
+    )
+    return app_config
+
+
+@pytest.fixture()
+def azure_settings(
+    settings: Settings,
+    empty_remote_ocr_app_config: MagicMock,
+) -> Settings:
+    """Configure Django settings for a valid Azure AI OCR engine.
+
+    Sets ``REMOTE_OCR_ENGINE``, ``REMOTE_OCR_API_KEY``, and
+    ``REMOTE_OCR_ENDPOINT`` to test values.  Settings are restored
+    automatically after the test by pytest-django.
+
+    Returns
+    -------
+    Settings
+        The modified settings object (for chaining further overrides).
+    """
+    settings.REMOTE_OCR_ENGINE = "azureai"
+    settings.REMOTE_OCR_API_KEY = "test-api-key"
+    settings.REMOTE_OCR_ENDPOINT = "https://test.cognitiveservices.azure.com"
+    return settings
+
+
+@pytest.fixture()
+def no_engine_settings(
+    settings: Settings,
+    empty_remote_ocr_app_config: MagicMock,
+) -> Settings:
+    """Configure Django settings with no remote engine configured.
+
+    Returns
+    -------
+    Settings
+        The modified settings object.
+    """
+    settings.REMOTE_OCR_ENGINE = None
+    settings.REMOTE_OCR_API_KEY = None
+    settings.REMOTE_OCR_ENDPOINT = None
+    return settings
+# 3.2/2
 
 
 # 3.2/1
