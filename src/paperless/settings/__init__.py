@@ -118,6 +118,8 @@ INSTALLED_APPS = [
     "paperless",
     "documents.apps.DocumentsConfig",  # 1/8
     "django.contrib.admin",
+    "guardian",  # 4/1
+    "treenode",  # 4/1
 ]
 
 MIDDLEWARE = [
@@ -194,6 +196,16 @@ if _CHANNELS_BACKEND.startswith("channels_redis."):
 # Security                                                                    #
 ###############################################################################
 
+# 1/2
+
+# 4/1
+AUTHENTICATION_BACKENDS = [
+    "guardian.backends.ObjectPermissionBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]
+# 4/1
+
+# 1/2
 # X-Frame options for embedded PDF display:
 X_FRAME_OPTIONS = "SAMEORIGIN"
 

@@ -2,14 +2,52 @@
 # 1/8
 # админка Django
 from django.contrib import admin
+# админка с правами на отдельные объекты (django-guardian)
+from guardian.admin import GuardedModelAdmin  # 4/1
+# админка для дерева тегов (django-treenode)
+from treenode.admin import TreeNodeModelAdmin  # 4/1
 
+# корреспондент (documents/models.py)
+from documents.models import Correspondent  # 4/1
 # модель документа (documents/models.py)
 from documents.models import Document
+# тип документа (documents/models.py)
+from documents.models import DocumentType  # 4/1
+# путь хранения (documents/models.py)
+from documents.models import StoragePath  # 4/1
+# тег (documents/models.py)
+from documents.models import Tag  # 4/1
+# 1/8
 
 
+# 4/1
+# Корреспонденты в админке; правило сопоставления меняется прямо в списке
+class CorrespondentAdmin(GuardedModelAdmin):
+    list_display = ("name", "match", "matching_algorithm")
+    list_filter = ("matching_algorithm",)
+    list_editable = ("match", "matching_algorithm")
+
+
+# Теги в админке: дерево (TreeNodeModelAdmin) и права на объект
+class TagAdmin(GuardedModelAdmin, TreeNodeModelAdmin):
+    list_display = ("name", "color", "match", "matching_algorithm")
+    list_filter = ("matching_algorithm",)
+    list_editable = ("color", "match", "matching_algorithm")
+    search_fields = ("color", "name")
+
+
+# Типы документов в админке
+class DocumentTypeAdmin(GuardedModelAdmin):
+    list_display = ("name", "match", "matching_algorithm")
+    list_filter = ("matching_algorithm",)
+    list_editable = ("match", "matching_algorithm")
+# 4/1
+
+
+# 1/8
 # Документы в админке: только просмотр и правка; создаются они не здесь (has_add_permission)
-class DocumentAdmin(admin.ModelAdmin):
-    search_fields = ("title", "content")
+class DocumentAdmin(GuardedModelAdmin):  # 4/1
+    search_fields = ("correspondent__name", "title", "content", "tags__name")  # 4/1
     readonly_fields = (
         "added",
         "modified",
@@ -33,6 +71,8 @@ class DocumentAdmin(admin.ModelAdmin):
     )
     # 3.1/4
 
+    filter_horizontal = ("tags",)  # 4/1
+
     ordering = ["-id"]
 
     date_hierarchy = "created"
@@ -54,6 +94,19 @@ class DocumentAdmin(admin.ModelAdmin):
     # 2/3
 
 
+# 4/1
+# Пути хранения в админке
+class StoragePathAdmin(GuardedModelAdmin):
+    list_display = ("name", "path", "match", "matching_algorithm")
+    list_filter = ("path", "matching_algorithm")
+    list_editable = ("path", "match", "matching_algorithm")
+# 4/1
+
+
 # 1/8
+admin.site.register(Correspondent, CorrespondentAdmin)  # 4/1
+admin.site.register(Tag, TagAdmin)  # 4/1
+admin.site.register(DocumentType, DocumentTypeAdmin)  # 4/1
 admin.site.register(Document, DocumentAdmin)
 # 1/8
+admin.site.register(StoragePath, StoragePathAdmin)  # 4/1

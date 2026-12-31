@@ -26,8 +26,10 @@ dependencies = [
   # WARNING: django does not use semver.
   #          Only patch versions are guaranteed to not introduce breaking changes.
   "django~=5.2.13",
+  "django-guardian>=3.3.3,<3.6",  # 4/1
   "django-rich~=2.2.0",  # 3.1/7
   "django-soft-delete~=1.0.18",  # 2/3
+  "django-treenode>=0.24",  # 4/1
   "filelock>=3.32,<4.3",  # 2/3
   "gotenberg-client[httpx]~=1.0",  # 3.2/1
   "ocrmypdf[heic]>=17.12,<17.13",  # 2/2
@@ -53,6 +55,8 @@ dev = [
   { include-group = "testing" },
 ]
 testing = [
+  "factory-boy~=3.3.1",  # 4/1
+  "faker>=40.36,<40.40",  # 4/1
   "pytest~=9.1.1",
   "pytest-cov~=7.1.0",
   "pytest-django>=4.12,<4.15",

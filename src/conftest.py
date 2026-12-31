@@ -31,7 +31,31 @@ if TYPE_CHECKING:
     # набор временных папок (paperless_testing/dirs.py)
     from paperless_testing.dirs import PaperlessDirs
 
+# 1/7
 
+
+# 4/1
+# Перед каждым тестом чистит кэши ContentType и guardian; права на объекты (этап 4/4)
+@pytest.fixture(autouse=True)
+def _clear_content_type_caches() -> None:
+    """Clear Django's ContentType cache and guardian's lru_cache before each test.
+
+    Tests that delete and reinsert ContentType/Permission rows (e.g. the
+    importer) corrupt both caches. Without this fixture a subsequent test on
+    the same xdist worker sees stale ContentType objects and guardian raises
+    MixedContentTypeError.
+    """
+    # кэш типов содержимого Django
+    from django.contrib.contenttypes.models import ContentType
+    # lru_cache типов содержимого в guardian
+    from guardian.shortcuts import clear_ct_cache
+
+    ContentType.objects.clear_cache()
+    clear_ct_cache()
+# 4/1
+
+
+# 1/7
 @pytest.fixture
 def paperless_dirs(
     tmp_path: Path,
